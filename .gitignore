@@ -211,10 +211,11 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 
-ais/
 grid_autoencoder_runs/
 *.npy
 *.pth
+# vendored baseline checkpoints, kept for citing published numbers
+!reference/ais-original/**/*.pth
 
 # aispg experiment artifacts
 ac_autoencoder_runs/

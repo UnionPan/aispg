@@ -4,7 +4,6 @@ from .base import InfoState
 from .lstm import LSTMInfoState, CNNLSTMInfoState
 from .ae_lstm import AutoencoderLSTMInfoState
 from .ae_transformer import AutoencoderTransformerInfoState
-from .ac_ae_lstm import ACAutoEncoderLSTMInfoState
 from .mlp import MLPInfoState
 
 __all__ = [
@@ -14,5 +13,4 @@ __all__ = [
     'MLPInfoState',
     'AutoencoderLSTMInfoState',
     'AutoencoderTransformerInfoState',
-    'ACAutoEncoderLSTMInfoState',
 ]
