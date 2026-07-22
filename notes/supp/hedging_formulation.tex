@@ -1,0 +1,188 @@
+\section{Discrete Time Deep Hedging v.s. RL-Based Hedging}
+
+
+\subsection{Market and Portfolio Dynamics}
+
+We work on a filtered probability space $(\Omega,\mathcal{F},(\mathcal{F}_t)_{t=0}^T,\mathbb{P})$,
+with a finite time grid $t=0,1,\dots,T$, and consider a single risky underlying and multiple traded hedging instruments.
+ The underlying asset price is $ S^1_t \in \mathbb{R}_+, \ t=0,\dots,T. $
+  The hedging instruments are represented by a $d$-dimensional vector of tradable assets (e.g., stock, listed options, swaptions, perps, etc.)
+  $ S_t = (S_t^1,\dots,S_t^{d})^\top \in \mathbb{R}^{d}.$
+ The information state $I_t$:
+  $ I_t \in \mathcal{I} \subset \mathbb{R}^k,$
+  a vector of generic observables (prices, implied vols, latent factors, signals, market sentiment, etc.) that generates the filtration,
+  $\mathcal{F}_t = \sigma(I_0,\dots,I_t).$
+  
+ The liability is an $\mathcal{F}_T$-measurable path-dependent payoff
+  $ \Psi(S_{0:T}) \in L^p(\Omega),$
+ (e.g., cliquet, American, Asian).
+A position process is a $\mathcal{F}_t$-measurable process
+$
+  u_t = (u_t^1,\dots,u_t^d)^\top \in \mathbb{R}^d,
+  \ t = 0,\dots,T-1,
+$
+where $u_t^i$ is the number of units of instrument $i$ held over $[t,t+1)$.
+We set $u_{-1} := 0$ for convenience.
+
+Assuming self-financing, let $X_t$ denote the discounted wealth of the hedging portfolio excluding the liability. The wealth transition dynamics is
+\begin{equation}
+  X_{t+1}
+  = X_t + u_t^\top (S_{t+1} - S_t) - c_t(\Delta u_t),
+  \qquad
+  \Delta u_t := u_t - u_{t-1},
+  \label{eq:wealth-dynamics}
+\end{equation}
+where $c_t:\mathbb{R}^d \to \mathbb{R}_+$ is a (possibly random and state-dependent) transaction cost functional of the trades, e.g.,
+$$
+  c_t(\Delta u_t)
+  = \sum_{i=1}^d \kappa_t^i \, S_t^i \, \bigl|\Delta u_t^i\bigr|,
+  \qquad \kappa_t^i \ge 0,
+$$
+or more complex cross-asset cost models. 
+Given an initial capital $x_0 \in \mathbb{R}$ and a position process $u$, the terminal hedging portfolio is a random variable
+$$
+  X_T^{x_0,u}
+  = x_0 + \sum_{t=0}^{T-1} u_t^\top (S_{t+1}-S_t) - \sum_{t=0}^{T-1} c_t(\Delta u_t).
+$$
+The terminal loss is then
+\begin{equation}
+  \mathcal{J}^{x_0,u} := \Psi - X_T^{x_0,u}.
+  \label{eq:terminal-loss}
+\end{equation}
+
+All methods below can be seen as different ways to weave positions $u$ (or a parameterization thereof)
+to produce desirable properties of $\mathcal{J}^{x_0,u}$.
+
+\subsubsection{Policies and State Representation}
+
+Consider history $H_t :=
+  \bigl( S_{\tau}, u_{\tau - 1}, I_{\tau}
+  \bigr)_{\tau \le t},$
+which is $\mathcal{F}_t$-measurable.
+A \emph{policy} is a family of maps
+$$
+  \pi = (\pi_t)_{t=0}^{T-1},
+  \qquad
+  \pi_t: \mathcal{H}_t \to \mathcal{A}_t \subset \mathbb{R}^d,
+$$
+where $\mathcal{H}_t$ is the admissible history space and $\mathcal{A}_t$ is the admissible action space.
+We write
+$ u_t = \pi_t(H_t) $
+for the strategy induced by a policy $\pi$.
+In practice, we use parametric policies $\pi_\theta$ (e.g., neural networks)
+with parameters $\theta \in \Theta$.
+
+%=========================================================
+\subsection{Deep Hedging Formulation}
+
+
+The \emph{deep hedging} optimization problem is
+\begin{equation}
+  \theta^\star \in
+  \arg\min_{\theta \in \Theta}
+  \; \mathcal{J}_{\mathrm{DH}}(\theta),
+  \qquad
+  \mathcal{J}_{\mathrm{DH}}(\theta)
+  := \ell\bigl(\mathcal{J}^{x_0,\pi_\theta}\bigr), 
+  \label{eq:deep-hedging-obj}
+\end{equation}
+where $\ell$ is a generic convex risk measure. 
+
+Practically, one builds some neural net $\pi_\theta$, simulates $N$ Monte-Carlo scenarios of $(S_{0:T},I_{0:T})$, which contains variations of $u$ already,
+computes $\mathcal{J}^{x_0,\pi_\theta}$ pathwise, approximates $\mathcal{J}_{\mathrm{DH}}(\theta)$
+by an empirical risk (e.g., sample CVaR), and applies stochastic gradient-based
+optimizers (Adam, second-order schemes, etc.) to find a good $\theta$. I do not care what the dynamics are, give me the data and I'll train some LSTM for you.
+
+
+subsection{Reinforcement Learning Formulation}
+
+% This is the interesting part, you can formulate the problem however you want, but as soon as you define the state reward action your problem is recast as an MDP/POMDP problem and
+% we gotta ask ourselves, why this MDP/POMDP state/observation/action/reward abstraction? 
+
+% For action abstraction, there might not be too much space for creativity, the position/trade wrapped in a Markovian policy is mostly what we want. 
+% For states, they are constructed by prices, which you mostly want to consider as exogenous variables.
+This is the interesting part and is completely determined by the model assumption. 
+
+\subsubsection{We do not use BS}
+Black-Scholes model says: 
+$$ 
+ dS^1_t  = \mu S^1_t dt + \sigma S^1_t dW_t, 
+$$
+where \(S^1_t\) is the underlying, $\mu$ and $\sigma$ are drifting parameters, $dW_t$ is the Brownian motion. The instrument prices are evolving according to risk-neutral model for $k = 2, \ldots, d$: 
+$$
+ dS^k_t =  r S^k_t dt  +  \underbrace{\Delta^k_t}_{\text{ this is the ``Delta''}} \sigma S^1_t  \underbrace{(dW_t + \frac{\mu - r}{\sigma} dt )}_{\text{According to Girsanov}}, 
+$$
+where $r$ is the risk-neutral rate.
+A simple Euler discretization on
+a time grid \(t=0,\Delta t,2\Delta t,\dots,T\) gives
+\begin{equation}
+    \begin{aligned}
+         S^1_{t+ \Delta t}
+      = S^1_t & + \mu_t S^1_t \Delta t
+         + \sigma S^1_t \sqrt{\Delta t}\,\varepsilon_{t+1}, \\ 
+         \mathbb{E}[\varepsilon_{t+1}] = 0, & \qquad \mathbb{E}[\varepsilon_{t+1}^2] = 1 .
+    \end{aligned}
+    \label{eq:bs-discrete}
+\end{equation}
+For the instruments price dynamics one can also write a Euler scheme but in practice we do not do this, we do the following pipeline:
+\begin{enumerate}
+    \item Calibrate historical, get the SDE,
+
+    \item simulate the path, get spot $S^1_t$, 
+
+    \item for each time step, define a grid of $(K,T)$ and then price the option using BS formula $C(K,T, S_t)$, then add noise, bid/ask spread etc..
+
+\end{enumerate}
+This is perfectly consistent but not realistic, if you invert the option prices you generate, likely you are going to end up with a pretty flat surface, which is not realistically what people get from implied vol surface. 
+
+
+\subsubsection{We use Heston}
+
+Heston assumes the underlying $\mathbb{P}$-measure to be:
+$$
+ \begin{aligned} d S^1_t & = \mu_t S^1_t d t+\sqrt{V_t} S^1_t d W^1_t \\ d V_t & =-\lambda(V_t -\bar{V}) d t + \eta \sqrt{V_t} d W^2_t \\
+  \langle d W^1_t, \  d W^2_t  \rangle  & = \rho dt 
+ \end{aligned} 
+$$
+where \(V_t\) is the instantaneous variance, and
+\((Z^1,Z^2)\) are correlated Brownian motions. 
+Together with an associated dynamics for the hedging instruments
+$S_t$: 
+\begin{equation}
+    d S^k_{t}=r S^k_{t} d t+S^k_{S} \sqrt{V_{t}} S^1_{t} d W_{t}^{1, \mathbb{Q}}+ S^k_{V} \eta \sqrt{V_{t}} d W_{t}^{2, \mathbb{Q}},
+\end{equation}
+where $d W_{t}^{i = (1,2), \mathbb{Q}}$ are the risk-neutral Brownian motion (I will omit the formula here), generating the portfolio wealth dyanmics $X_t$. The Euler scheme gives:
+\begin{equation}
+  \begin{aligned}
+    S^1_{t+\Delta t}
+      &= S^1_t + \mu_t S^1_t \Delta t
+         + \sqrt{V_t}\, S^1_t \sqrt{\Delta t}\,\varepsilon^1_{t+1}, \\
+    V_{t+\Delta t}
+      &= V_t - \lambda (V_t - \bar V)\Delta t
+         + \eta \sqrt{V_t}\,\sqrt{\Delta t}\,\varepsilon^2_{t+1}, \\
+    \mathbb{E}[\varepsilon^i_{t+1}] &= 0, \qquad
+    \mathbb{E}[\varepsilon^i_{t+1}\varepsilon^j_{t+1}] = \delta_{ij}, \qquad
+    \mathrm{Corr}(\varepsilon^1_{t+1},\varepsilon^2_{t+1}) = \rho.
+  \end{aligned}
+  \label{eq:heston-discrete}
+\end{equation}
+Now we do not simulate a price SDE, instead we do the same pipeline and that will give us some meaningful option chain data.
+This whole procedure defines a Markov process (you can kinda omit the $t$-dimension here):
+$$
+  Z_t := (S_t, V_t, X_t, u_{t-1}, t). \qquad Z_{t+1}  \sim \mathcal{P} (\cdot | Z_t, u_t)
+$$
+
+I guess I do not have to define the state transition and observation kernel here. You do not observe the full state simply because you do not know what the underlying $V_t$ are, which can be affected by a ton of different things. But you observe $I_t$, which is something we can design! 
+
+The next intricate part is how we define the reward. Naturally, we want something like $\mathbb{E} [\sum_{t=1}^T r_t]$, so locally we can pick:
+$$
+ r_t =  \underbrace{  (S_{t} - S_{t-1})^{\top} u_{t-1} }_{\text{wealth increment}} - \underbrace{c_t (\Delta u_{t-1})}_{\text{transaction cost}},
+$$
+the question is how we spread $\Psi$, since we assumed it's only $\mathcal{F}_T$-measurable, one way to do this is %fuck it,
+we put it as a terminal payoff (Some of the early exercised contracts can have $\Psi_\tau$ at stopping time $\tau$). Another way to do this smartly is we treat this terminal payoff as a telescope sum of local risky payoffs. 
+
+$$
+ r_t =   (S_{t} - S_{t-1})^{\top} u_{t-1}  - c_t (\Delta u_{t-1}) +  \Psi\left(z_{t+1}\right)-\Psi\left(z_{t}\right),
+$$
+\textcolor{blue}{where how we define $\Psi\left(z_{t+1}\right)$ is up to discussion.}
+Then, we can write down the Bellman equation and treat this as a POMDP problem, where the approximate information state algorithm comes into play.

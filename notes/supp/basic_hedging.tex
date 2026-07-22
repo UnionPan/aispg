@@ -1,0 +1,189 @@
+\section{Basic Hedging Control Policy Characterizations under Heston}
+
+\subsection{Risk-neutral value function and Greek sensitivities}
+
+Let the contingent claim (liability) admit a risk-neutral value function when $\Psi(S_{0:T}) = \psi(S_T)$ 
+$$
+f(t,S,V) = \mathbb{E}^{\mathbb{Q}} \left[ e^{-r(T-t)} \psi(S_T) \ \mid \ S_t = S, V_t = V \right]\qquad (\text{under } \mathbb{Q}).
+$$
+Under Heston, the diffusion part of $(S,V)$ is two-dimensional. Applying It\^{o}'s lemma yields the local decomposition
+\begin{equation}
+\label{eq:ito-f-heston}
+df
+=
+\underbrace{\Big(\partial_t f + \mathcal L^{\mathbb Q} f\Big)\,dt}_{\text{drift / PDE term}}
++
+\underbrace{\partial_S f \, S\sqrt V\, dW^{1,\mathbb Q}}_{\text{spot risk}}
++
+\underbrace{\partial_V f \, \eta\sqrt V\, dW^{2,\mathbb Q}}_{\text{vol risk}},
+\end{equation}
+where $\mathcal L^{\mathbb Q}$ is the Heston generator under $\mathbb Q$ (omitted for brevity).
+
+We define the (state) sensitivities
+$$
+\Delta_f := \partial_S f,\qquad
+\Gamma_f := \partial_{SS} f,\qquad
+\Vega_f := \partial_V f.
+$$
+
+\subsection{Delta hedging (stock + cash) and residual volatility risk}
+
+Consider a self-financing hedge portfolio with stock $S$ and bank account $B$,
+$$
+\Pi_t = \phi_t^{S} S_t + B_t.
+$$
+The instantaneous stock exposure of the claim is $\Delta_f S\sqrt{V}\,dW^{1,\mathbb Q}$.
+Thus the classical delta hedge holds
+\begin{equation}
+\label{eq:delta-hedge}
+\boxed{\ \phi_t^{S} = \Delta_f(t,S_t,V_t)\ }.
+\end{equation}
+However, under Heston there remains an unhedged diffusion term
+$$
+\Vega_f(t,S_t,V_t)\,\eta \sqrt{V_t}\, dW^{2,\mathbb Q},
+$$
+so \emph{stock-only delta hedging cannot span volatility risk} unless $\eta=0$ (degenerate) or one introduces additional hedging instruments with nontrivial $V$-exposure.
+
+\subsection{Delta-Vega hedging (two-factor hedge with one additional instrument)}
+
+Assume there exists one additional traded hedging instrument $g(t,S,V) = S^{k^{\prime}}_t$ (e.g., an option, variance swap mark, etc.) with nonzero $V$-sensitivity $\Vega_g := \partial_V g \neq 0$.
+Its local diffusion decomposition is
+\begin{align}
+\label{eq:ito-g-heston}
+& dg =
+r g_t\,dt
++
+\Delta_g \, S\sqrt V\, dW^{1,\mathbb Q}
++
+\Vega_g \, \eta\sqrt V\, dW^{2,\mathbb Q},
+\\ 
+& \Delta_g:  =\partial_S g,\qquad  \qquad \Vega_g:=\partial_V g.
+\end{align}
+
+Consider the hedged portfolio
+ $$ 
+\Pi_t = \phi_t^{S} S_t + \phi_t^{g} g_t + B_t.
+ $$ 
+Matching the diffusion coefficients of $(dW^{1,\mathbb Q},dW^{2,\mathbb Q})$ to cancel both shocks yields the linear system
+\begin{equation}
+\label{eq:delta-vega-system}
+\begin{pmatrix}
+1 & \Delta_g \\
+0 & \Vega_g
+\end{pmatrix}
+\begin{pmatrix}
+\phi_t^{S}\\
+\phi_t^{g}
+\end{pmatrix}
+=
+\begin{pmatrix}
+\Delta_f\\
+\Vega_f
+\end{pmatrix}.
+\end{equation}
+Solving \eqref{eq:delta-vega-system} gives the canonical delta--vega hedge ratios
+\begin{equation}
+\label{eq:delta-vega-solution}
+\boxed{
+\phi_t^{g} = \frac{\Vega_f}{\Vega_g},
+\qquad
+\phi_t^{S} = \Delta_f - \phi_t^{g}\Delta_g
+=
+\Delta_f - \frac{\Vega_f}{\Vega_g}\Delta_g.
+}
+\end{equation}
+Interpretation: $\phi_t^{g}$ hedges the volatility shock (``vega hedge''), while $\phi_t^{S}$ hedges the residual spot exposure after accounting for the spot-sensitivity carried by $g$.
+
+\subsubsection{Gamma hedging and discrete-time hedging error}
+
+Even if instantaneous diffusion exposures are neutralized, discrete rebalancing induces second-order replication errors.
+A one-step Taylor expansion gives
+\begin{equation}
+\label{eq:delta-gamma-expansion}
+\Delta f
+\approx
+\Delta_f\,\Delta S
++\frac12 \Gamma_f (\Delta S)^2
++ \Vega_f \,\Delta V
++ (\partial_{SV} f)\,\Delta S\,\Delta V
++\frac12 (\partial_{VV} f)(\Delta V)^2
++\cdots .
+\end{equation}
+Delta hedging targets the $\Delta_f\,\Delta S$ term. Gamma hedging aims to reduce the $(\Delta S)^2$ exposure by introducing a traded instrument $h(t,S,V)$ (typically an option) with nonzero $\Gamma_h:=\partial_{SS}h \neq 0$.
+
+In its simplest form (holding $h$ to match gamma),
+\begin{equation}
+\label{eq:gamma-hedge}
+\boxed{\ \phi_t^{h} = \frac{\Gamma_f}{\Gamma_h}\ }.
+\end{equation}
+After setting $\phi_t^{h}$, one re-solves for the remaining delta (and optionally vega) exposures, since $h$ typically carries nonzero $\Delta_h$ and $\Vega_h$ as well.
+
+\subsection{Delta-Gamma-Vega hedging (three targets with two additional instruments)}
+
+Let $(g,h)$ be two traded instruments with sensitivities
+ $$ 
+(\Delta_g,\Gamma_g,\Vega_g),\qquad (\Delta_h,\Gamma_h,\Vega_h).
+ $$ 
+A local matching of $(\Delta,\Gamma,\Vega)$ leads to the linear system
+\begin{equation}
+\label{eq:dgv-system}
+\begin{pmatrix}
+1 & \Delta_g & \Delta_h \\
+0 & \Gamma_g & \Gamma_h \\
+0 & \Vega_g  & \Vega_h
+\end{pmatrix}
+\begin{pmatrix}
+\phi_t^{S}\\
+\phi_t^{g}\\
+\phi_t^{h}
+\end{pmatrix}
+=
+\begin{pmatrix}
+\Delta_f\\
+\Gamma_f\\
+\Vega_f
+\end{pmatrix}.
+\end{equation}
+When the $2\times 2$ block $\begin{psmallmatrix}\Gamma_g & \Gamma_h\\ \Vega_g & \Vega_h\end{psmallmatrix}$ is invertible, \eqref{eq:dgv-system} admits a unique local hedge, and $\phi_t^{S}$ is then set to match the residual delta after $(\phi_t^g,\phi_t^h)$ are chosen.
+
+\subsection{Action vector representation in the control/POMDP formulation}
+
+With a set of hedging instruments $\{S^k\}_{k=1}^m$, let the control (positions) be
+ $$ 
+u_t :=
+\begin{pmatrix}
+\phi_t^{1}\\
+\vdots\\
+\phi_t^{m}
+\end{pmatrix},
+\qquad
+\Pi_t = u_t^\top S_t + B_t,
+ $$ 
+where $S_t=(S_t^1,\ldots,S_t^m)^\top$ collects all traded instruments.
+
+Classical structured baseline policies can be embedded into the action class, say $k^{\prime} = 2$:
+\begin{align}
+u_t^{\Delta} &:= \big(\Delta_f(t,S_t,\widehat V_t),\,0,\,\ldots,\,0\big)^\top,\\
+u_t^{\Delta\text{-}\Vega} &:= \Big(\Delta_f-\frac{\Vega_f}{\Vega_g}\Delta_g,\ \frac{\Vega_f}{\Vega_g},\ 0,\ldots,0\Big)^\top, \\
+u_t^{\Delta\text{-}\Gamma\text{-}\Vega} & = (\text{ solving linear system \eqref{eq:dgv-system} to assign coefficients} )^{\top}
+\end{align}
+where $\widehat V_t$ is a filtered/estimated variance state (since $V_t$ is latent in the POMDP).
+
+\subsubsection{A one-step quadratic-risk hedge (local risk minimization baseline)}
+
+In discrete time, a canonical ``myopic'' hedge for stock-only trading is obtained by minimizing one-step conditional quadratic hedging error:
+ $$ 
+u_t^\star \in \arg\min_{u} \ \mathbb E\!\left[\big(\Delta f_{t+1}-u\,\Delta S_{t+1}\big)^2 \,\big|\, \mathcal F_t\right].
+ $$ 
+The minimizer is the regression coefficient
+\begin{equation}
+\label{eq:local-risk-min}
+u_t^\star
+=
+\frac{\Cov\!\left(\Delta f_{t+1},\,\Delta S_{t+1}\mid \mathcal F_t \right)}{\Var \left( \Delta S_{t+1} \mid \mathcal{F}_t \right)}.
+\end{equation}
+With multiple hedging instruments, \eqref{eq:local-risk-min} generalizes to
+ $$ 
+u_t^\star = \Sigma_{SS,t}^{-1}\,\Sigma_{S f,t},
+ $$ 
+where $\Sigma_{SS,t} := \Var(\Delta S_{t+1}\mid\mathcal F_t)$ and $\Sigma_{S f,t} := \Cov(\Delta S_{t+1} \Delta f_{t+1}\mid\mathcal F_t)$.

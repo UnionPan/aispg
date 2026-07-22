@@ -1,0 +1,351 @@
+
+
+\section{Heston Model Calibration in $\mathbb{P}$-measure with OHLCV}
+
+\subsection{Continuous-Time Heston Dynamics}
+
+We posit that the (mid) price process $(S_t)_{t \ge 0}$ follows a Heston-type
+stochastic volatility model under the physical measure $\mathbb{P}$:
+\begin{align}
+  dS_t &= \mu S_t \, dt + \sqrt{v_t}\, S_t \, dW_t^{(1)}, \label{eq:heston_S}\\
+  dv_t &= \kappa(\theta - v_t)\, dt + \xi \sqrt{v_t} \, dW_t^{(2)}, \label{eq:heston_v}\\
+  dW_t^{(1)} dW_t^{(2)} &= \rho \, dt,
+\end{align}
+where
+$$
+  \bm{\theta} = (\mu, \kappa, \theta, \xi, \rho)
+$$
+is the (static) parameter vector to be estimated, $v_t$ is the instantaneous
+variance, and $(W_t^{(1)}, W_t^{(2)})$ are correlated Brownian motions with
+correlation $\rho \in [-1,1]$.
+
+\subsection{Discretization and Latent State Process}
+
+Let $0 = t_0 < t_1 < \dots < t_T$ denote the observation times with
+$\Delta t_k = t_k - t_{k-1}$.
+We adopt a simple Euler--Maruyama discretization of the Heston dynamics.
+Let $X_k = \log S_{t_k}$, and write the latent state as
+$$
+  \bm{X}_k =
+  \begin{pmatrix}
+    X_k \\ v_k
+  \end{pmatrix}
+  =
+  \begin{pmatrix}
+    \log S_{t_k} \\ v_{t_k}
+  \end{pmatrix}, \qquad k = 0,1,\dots,T.
+$$
+
+We introduce i.i.d.\ standard normal innovations
+$\varepsilon_k^{(1)}, \varepsilon_k^{(2)} \sim \mathcal{N}(0,1)$ with
+\begin{equation}
+  \mathbb{E}[\varepsilon_k^{(1)} \varepsilon_k^{(2)}] = \rho,
+\end{equation}
+for each $k$. The discrete-time state dynamics can then be written as
+\begin{align}
+  v_k &= v_{k-1}
+  + \kappa(\theta - v_{k-1}) \Delta t_k
+  + \xi \sqrt{v_{k-1} \Delta t_k} \, \varepsilon_k^{(2)},
+  \label{eq:disc_v}\\ [4pt]
+  X_k &= X_{k-1}
+  + \Bigl(\mu - \tfrac{1}{2} v_{k-1}\Bigr)\Delta t_k
+  + \sqrt{v_{k-1} \Delta t_k}\, \varepsilon_k^{(1)}.
+  \label{eq:disc_X}
+\end{align}
+This induces a Markov transition density
+\begin{equation}
+  p_{\bm{\theta}}\bigl(\bm{X}_k \mid \bm{X}_{k-1}\bigr),
+\end{equation}
+parameterized by $\bm{\theta}$.
+
+\subsection{Observation Model with OHLCV}
+
+At each time $t_k$ we observe daily OHLCV data:
+$$
+  \bm{Y}_k =
+  \begin{pmatrix}
+    O_k \\ H_k \\ L_k \\ C_k \\ V_k
+  \end{pmatrix},
+$$
+where $O_k, H_k, L_k, C_k$ are the open, high, low, and close prices
+(maybe of the same trading day ending at $t_k$), and $V_k$ is the traded
+volume over that period.
+
+We relate the latent state $\bm{X}_k$ to the observed prices via
+\begin{equation}
+  C_k = S_{t_k} \, \eta_k^C, \qquad
+  O_k = S_{t_k^-} \, \eta_k^O,
+\end{equation}
+where $S_{t_k} = e^{X_k}$, $S_{t_k^-}$ denotes the pre-open price, and
+$\eta_k^C, \eta_k^O$ are small multiplicative noise terms.
+Similarly, the intraday range $(H_k,L_k)$ and volume $V_k$ can be modeled
+conditionally on the latent volatility $v_t$ over $[t_{k-1}, t_k]$, e.g.\ via
+a range-based likelihood.
+
+Abstractly, we assume an observation likelihood of the form
+\begin{equation}
+  p_{\bm{\theta}}(\bm{Y}_k \mid \bm{X}_k),
+\end{equation}
+for example by specifying a parametric model
+\begin{equation}
+  \bm{Y}_k \mid \bm{X}_k \sim f_{\bm{\theta}}(\,\cdot \mid X_k, v_k).
+\end{equation}
+In many practical implementations, one may use only the closing price
+$C_k$ in the filter and treat the additional OHLCV components as auxiliary
+variables.
+
+\subsection{State-Space and Filtering Problem}
+
+The Heston-with-OHLCV specification defines a state-space model:
+\begin{align}
+  \bm{X}_0 &\sim p_{\bm{\theta}}(\bm{X}_0), \label{eq:prior_X0}\\
+  \bm{X}_k \mid \bm{X}_{k-1} &\sim p_{\bm{\theta}}(\bm{X}_k \mid \bm{X}_{k-1}),
+  \quad k = 1,\dots,T, \label{eq:state_transition}\\
+  \bm{Y}_k \mid \bm{X}_k &\sim p_{\bm{\theta}}(\bm{Y}_k \mid \bm{X}_k),
+  \quad k = 1,\dots,T. \label{eq:observation_model}
+\end{align}
+Given historical OHLCV observations $\bm{y}_{1:T} = (\bm{y}_1,\dots,\bm{y}_T)$,
+the filtering distribution at time $t_k$ is
+\begin{equation}
+  p_{\bm{\theta}}(\bm{X}_k \mid \bm{y}_{1:k})
+  = \frac{p_{\bm{\theta}}(\bm{y}_k \mid \bm{X}_k)
+    \, p_{\bm{\theta}}(\bm{X}_k \mid \bm{y}_{1:k-1})}{
+    \int p_{\bm{\theta}}(\bm{y}_k \mid \bm{x}_k)
+    \, p_{\bm{\theta}}(\bm{x}_k \mid \bm{y}_{1:k-1}) \, d\bm{x}_k }.
+\end{equation}
+The marginal likelihood of the data under parameters $\bm{\theta}$ is
+\begin{equation}
+  p_{\bm{\theta}}(\bm{y}_{1:T})
+  = \prod_{k=1}^T p_{\bm{\theta}}(\bm{y}_k \mid \bm{y}_{1:k-1}),
+\end{equation}
+where
+\begin{equation}
+  p_{\bm{\theta}}(\bm{y}_k \mid \bm{y}_{1:k-1})
+  = \int p_{\bm{\theta}}(\bm{y}_k \mid \bm{x}_k)
+    \, p_{\bm{\theta}}(\bm{x}_k \mid \bm{y}_{1:k-1}) \, d\bm{x}_k.
+\end{equation}
+This likelihood can be approximated via a particle filter and used for
+maximum-likelihood or Bayesian estimation of $\bm{\theta}$.
+
+\subsection{Particle Filter Approximation}
+
+A particle filter approximates the filtering distribution
+$p_{\bm{\theta}}(\bm{X}_k \mid \bm{y}_{1:k})$ by a weighted empirical measure
+\begin{equation}
+  p_{\bm{\theta}}(\bm{X}_k \mid \bm{y}_{1:k})
+  \approx \sum_{i=1}^N w_k^{(i)} \, \delta_{\bm{X}_k^{(i)}}(\bm{X}_k),
+\end{equation}
+where $\{\bm{X}_k^{(i)}, w_k^{(i)}\}_{i=1}^N$ are the particles and
+weights, and $\delta_x$ denotes the Dirac measure at $x$.
+
+\paragraph{Initialization.}
+Draw $\bm{X}_0^{(i)} \sim p_{\bm{\theta}}(\bm{X}_0)$ and set
+$w_0^{(i)} = 1/N$ for $i=1,\dots,N$.
+
+\paragraph{Prediction.}
+Given $\{\bm{X}_{k-1}^{(i)}, w_{k-1}^{(i)}\}_{i=1}^N$, propagate particles
+using the discretized Heston dynamics:
+\begin{equation}
+  \bm{X}_k^{(i)} \sim p_{\bm{\theta}}(\bm{X}_k \mid \bm{X}_{k-1}^{(i)}),
+  \qquad i = 1,\dots,N.
+\end{equation}
+
+\paragraph{Update.}
+Update the weights using the observation likelihood:
+\begin{equation}
+  \tilde{w}_k^{(i)} = w_{k-1}^{(i)} \,
+  p_{\bm{\theta}}\bigl(\bm{y}_k \mid \bm{X}_k^{(i)}\bigr),
+\end{equation}
+and normalize
+\begin{equation}
+  w_k^{(i)} =
+  \frac{\tilde{w}_k^{(i)}}{\sum_{j=1}^N \tilde{w}_k^{(j)}}.
+\end{equation}
+
+\paragraph{Resampling.}
+Optionally, when the effective sample size
+$N_{\mathrm{eff}} = 1 / \sum_{i=1}^N (w_k^{(i)})^2$ falls below a threshold,
+resample particles according to the weights to obtain an unweighted sample.
+
+\paragraph{Likelihood approximation.}
+An unbiased estimator of the incremental predictive likelihood is
+\begin{equation}
+  \widehat{p}_{\bm{\theta}}(\bm{y}_k \mid \bm{y}_{1:k-1})
+  = \sum_{i=1}^N \tilde{w}_k^{(i)},
+\end{equation}
+and the log-likelihood can be approximated by
+\begin{equation}
+  \log \widehat{p}_{\bm{\theta}}(\bm{y}_{1:T})
+  = \sum_{k=1}^T \log \widehat{p}_{\bm{\theta}}(\bm{y}_k \mid \bm{y}_{1:k-1}).
+\end{equation}
+Maximizing this approximation over $\bm{\theta}$ yields particle
+filter-based maximum-likelihood estimates of the Heston parameters.
+
+
+
+\subsection{Kalman Filter Approximation for the Heston Model}
+
+The Heston dynamics in \eqref{eq:disc_v}--\eqref{eq:disc_X} define a
+nonlinear state transition due to the $\sqrt{v_{k-1}}$ term.
+In order to apply a (linear) Kalman filter, we introduce a
+Gaussian linear approximation, leading to an \emph{approximate}
+linear state-space model.
+
+\subsubsection{Nonlinear State-Space Form}
+
+Recall the latent state
+$$
+  \bm{X}_k =
+  \begin{pmatrix}
+    X_k \\ v_k
+  \end{pmatrix},
+  \qquad
+  X_k = \log S_{t_k},
+$$
+and write the nonlinear transition as
+\begin{equation}
+  \bm{X}_k = \bm{f}_{\bm{\theta}}(\bm{X}_{k-1}) + \bm{\omega}_k,
+\end{equation}
+where
+\begin{equation}
+  \bm{f}_{\bm{\theta}}(\bm{X}_{k-1}) =
+  \begin{pmatrix}
+    X_{k-1} + \bigl(\mu - \tfrac{1}{2} v_{k-1}\bigr)\Delta t_k \\
+    v_{k-1} + \kappa(\theta - v_{k-1}) \Delta t_k
+  \end{pmatrix},
+\end{equation}
+and the process noise $\bm{\omega}_k$ gathers the stochastic terms
+coming from $\varepsilon_k^{(1)}, \varepsilon_k^{(2)}$. To first order,
+we may approximate
+\begin{equation}
+  \bm{\omega}_k \sim \mathcal{N}\bigl(\bm{0},\, \bm{Q}_k(\bm{\theta}, \bm{X}_{k-1})\bigr),
+\end{equation}
+with
+\begin{equation}
+  \bm{Q}_k(\bm{\theta}, \bm{X}_{k-1})
+  \approx
+  \begin{pmatrix}
+    v_{k-1} \Delta t_k & \rho \xi v_{k-1} \Delta t_k \\
+    \rho \xi v_{k-1} \Delta t_k &
+    \xi^2 v_{k-1} \Delta t_k
+  \end{pmatrix},
+  \label{eq:Qk_heston}
+\end{equation}
+reflecting the correlation between return and variance shocks.
+
+For the observation, we restrict attention to the logarithm of the
+closing price
+\begin{equation}
+  Y_k = \log C_k,
+\end{equation}
+and posit a linear observation equation
+\begin{equation}
+  Y_k = H \bm{X}_k + \eta_k,
+\end{equation}
+with
+\begin{equation}
+  H = \begin{pmatrix} 1 & 0 \end{pmatrix}, \qquad
+  \eta_k \sim \mathcal{N}(0, R),
+\end{equation}
+where $R$ captures observation noise (microstructure noise, bid--ask,
+and the discrepancy between $C_k$ and the latent mid-price $S_{t_k}$).
+
+Thus, the (approximate) nonlinear Gaussian state-space model is
+\begin{align}
+  \bm{X}_k \mid \bm{X}_{k-1} &\sim
+  \mathcal{N}\bigl(\bm{f}_{\bm{\theta}}(\bm{X}_{k-1}),
+  \bm{Q}_k(\bm{\theta}, \bm{X}_{k-1})\bigr), \label{eq:NL_transition}\\
+  Y_k \mid \bm{X}_k &\sim
+  \mathcal{N}\bigl(H \bm{X}_k, R\bigr). \label{eq:NL_observation}
+\end{align}
+
+\subsubsection{Extended Kalman Filter Linearization}
+
+Because \eqref{eq:NL_transition} is nonlinear in $\bm{X}_{k-1}$,
+we adopt an extended Kalman filter (EKF) approximation.
+At each step, we linearize $\bm{f}_{\bm{\theta}}$ around the current
+state estimate.
+
+Let $\hat{\bm{X}}_{k-1\mid k-1}$ and $\bm{P}_{k-1\mid k-1}$ denote the
+posterior mean and covariance at time $t_{k-1}$.
+Define the Jacobian of $\bm{f}_{\bm{\theta}}$ with respect to $\bm{X}$:
+\begin{equation}
+  \bm{F}_k
+  =
+  \left.
+  \frac{\partial \bm{f}_{\bm{\theta}}}{\partial \bm{X}}
+  \right|_{\bm{X} = \hat{\bm{X}}_{k-1\mid k-1}}
+  =
+  \begin{pmatrix}
+    1 & -\tfrac{1}{2}\Delta t_k \\
+    0 & 1 - \kappa \Delta t_k
+  \end{pmatrix}.
+\end{equation}
+We also approximate the process noise covariance by evaluating
+\eqref{eq:Qk_heston} at $v_{k-1} = \hat{v}_{k-1\mid k-1}$:
+\begin{equation}
+  \bm{Q}_k = \bm{Q}_k\bigl(\bm{\theta}, \hat{\bm{X}}_{k-1\mid k-1}\bigr).
+\end{equation}
+
+\paragraph{Prediction step.}
+\begin{align}
+  \hat{\bm{X}}_{k\mid k-1}
+  &= \bm{f}_{\bm{\theta}}\bigl(\hat{\bm{X}}_{k-1\mid k-1}\bigr),
+  \label{eq:ekf_predict_mean}\\
+  \bm{P}_{k\mid k-1}
+  &= \bm{F}_k \bm{P}_{k-1\mid k-1} \bm{F}_k^\top + \bm{Q}_k.
+  \label{eq:ekf_predict_cov}
+\end{align}
+
+\paragraph{Update step.}
+The predicted observation and innovation are
+\begin{align}
+  \hat{Y}_{k\mid k-1}
+  &= H \hat{\bm{X}}_{k\mid k-1}, \\
+  \tilde{y}_k
+  &= y_k - \hat{Y}_{k\mid k-1}.
+\end{align}
+The innovation covariance is
+\begin{equation}
+  S_k = H \bm{P}_{k\mid k-1} H^\top + R.
+\end{equation}
+The Kalman gain is
+\begin{equation}
+  \bm{K}_k = \bm{P}_{k\mid k-1} H^\top S_k^{-1}.
+\end{equation}
+Then the posterior mean and covariance are updated via
+\begin{align}
+  \hat{\bm{X}}_{k\mid k}
+  &= \hat{\bm{X}}_{k\mid k-1} + \bm{K}_k \tilde{y}_k, \\
+  \bm{P}_{k\mid k}
+  &= (\bm{I} - \bm{K}_k H)\, \bm{P}_{k\mid k-1},
+\end{align}
+where $\bm{I}$ is the $2 \times 2$ identity matrix.
+
+\subsubsection{Likelihood and Parameter Estimation}
+
+For a given parameter vector $\bm{\theta} = (\mu,\kappa,\theta,\xi,\rho)$
+and observation noise variance $R$, the EKF provides an approximation
+to the predictive density
+\begin{equation}
+  Y_k \mid y_{1:k-1}, \bm{\theta} \approx
+  \mathcal{N}\bigl(\hat{Y}_{k\mid k-1}, S_k\bigr).
+\end{equation}
+Hence the (approximate) log-likelihood of the observed close prices
+$y_{1:T}$ is
+\begin{equation}
+  \log \mathcal{L}(\bm{\theta})
+  \approx -\frac{1}{2}
+  \sum_{k=1}^T
+  \left[
+    \log(2\pi) + \log S_k
+    + \frac{\tilde{y}_k^2}{S_k}
+  \right].
+\end{equation}
+Maximizing this expression with respect to $\bm{\theta}$ yields
+extended Kalman filter-based estimates of the Heston parameters.
+
+Incorporating additional OHLCV information beyond the closing price
+(i.e., high, low, volume) can be handled by augmenting the observation
+vector and specifying an appropriate observation matrix and noise
+covariance, but the core EKF recursion remains as above.

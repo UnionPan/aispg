@@ -1,0 +1,917 @@
+
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{times}
+\usepackage{amsmath,amssymb,mathtools,amsthm}
+\usepackage{mathrsfs}
+\usepackage{appendix}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\setlist[enumerate]{itemsep=0pt, topsep=0pt, parsep=0pt, partopsep=0pt}
+\setlist[itemize]{itemsep=0pt, topsep=0pt, parsep=0pt, partopsep=0pt}
+\usepackage[colorlinks=true,allcolors=blue]{hyperref}
+\usepackage{cleveref}
+\usepackage{microtype}
+\usepackage{titlesec}
+\usepackage{titling}
+\thanksmarkseries{arabic}
+
+\makeatletter
+\renewcommand{\thefootnote}{\arabic{footnote}}
+\makeatother
+
+\titleformat{\section}{\large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{1em}{}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem{assumption}{Assumption}
+\newtheorem{example}{Example}
+\crefname{assumption}{Assumption}{Assumptions}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{\Large Policy Gradient with Approximate Information in Partially Observable Markov Decision Processes}
+
+\author{
+Tao Li\thanks{City University of Hong Kong, email: \texttt{li.tao@cityu.edu.hk}} \and
+Semih Kara\thanks{University Name} \and
+Yunian Pan\thanks{New York University, email: \texttt{yp1170@nyu.edu}} \and
+Alec Koppel\thanks{University Name}
+}
+
+
+
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This paper studies the policy gradient (\textsc{pg}) dynamics in partially observable Markov decision processes (\textsc{pomdp}), motivated by the gap between current practice in deep reinforcement learning (\textsc{rl}) and the theoretical foundations of \textsc{pg} under partial observability. In partially observed environments, deep \textsc{rl} relies on neural networks to extract a succinct latent representation of the history, from which the gradient update of the neural policy is computed. Yet, little is known theoretically about the entanglement between representation learning and policy learning and the resulting convergence behavior of \textsc{pg} dynamics. In this work, we draw upon the notion of information state (\textsc{is}), a sufficient statistic for evaluating expected rewards and predicting future states using only partial observations, and establish a rigorous analysis of the concurrent \textsc{is} learning and \textsc{is}-based policy gradient. Through our analysis of estimation and approximation error in \textsc{is}-based \textsc{pg}, we characterize the asymptotic convergence of partially observable \textsc{rl}.
+\end{abstract}
+
+\section{Introduction}
+Reinforcement learning (\textsc{rl}) provides a principled approach for creating autonomous agents who learn to interact with an unknown environment through trial and error \cite{Sutton2018wc, tao22confluence}. While the canonical mathematical model for \textsc{rl} is the fully observable Markov decision process (\textsc{mdp}) \cite{hernandez89mdp}, the \textsc{rl} agent in reality often receives partial observations of the environment state due their limited sensing capabilities and simplifying modeling assumptions \cite{tao22info} when deployed in a variety of application domains, including robotic control \cite{lauri23pomdp-robot, hanna22pomdp}, intelligent transportation \cite{tao24picol, yasin22drl4its}, financial engineering \cite{xu23rl4fin, song24rl4fin}, cybersecurity \cite{reddi23rl4sec, tao24ddztd}, and healthcare \cite{yin21rl4health}.  
+
+The challenge arising in \textsc{rl} and decision-making in general in partially observable environments lies in that the agent must infer the underlying true state from the sequence of historical partial observations, which is non-Markovian, and as the memory grows, the curse of dimensionality renders the problem intractable \cite{papadimitriou87mdp-complexity, burago96pomdp-complexity}. To address this challenge, the \textsc{rl} community has explored neural networks' representation-learning abilities, which extract informative features from past histories and create low-dimensional, succinct state representations, leading to deep \textsc{rl} \cite{lesort18state-rep-control, white24rep}. While empirically proven successful \cite{mnih2015DQN, silver19sci}, these deep \textsc{rl} algorithms lack a solid theoretical foundation that addresses the interplay between representation and reinforcement learning, as well as the learning dynamics in the space of learned representations. 
+
+This work provides a theoretical underpinning of the computation, approximation, and asymptotics of the policy gradient (\textsc{pg}) \cite{sutton_PG}, one of the most basic and effective methods in \textsc{rl}, in the latent representation space in the context of finite-horizon partially observable Markov decision processes (\textsc{pomdp}). Among a variety of representations in deep \textsc{rl}, we are particularly interested in the \textit{information state} (\textsc{is}), which is a latent variable resulting from the history compression, serving as a sufficient statistic for evaluating the policy performance and predicting the next state \cite{mahajan22approx-info}. The notion of \textsc{is} has long existed in the stochastic control literature \cite{kumar86stochastic} and is closely connected to many other notions in representation learning in deep \textsc{rl}, including (quantized) belief state \cite{yuksel17finite}, finite-state models \cite{yuksel22finite-state}, predictive state representation \cite{sutton01psr}, forward models \cite{lesort18state-rep-control}, and most recently, world models \cite{yong25wm-survey}, as they all feature the predictive nature: the learned representations should help predict the future states and observations, essentially capturing the temporal dynamics.
+
+By studying \textsc{pg} dynamics in the space of \textsc{is}, we aim to develop a rigorous approach for \textsc{rl} in partially observed systems, bridging the gap between the practice and theory in deep \textsc{rl}. Technically, the research questions investigated in this work include 1) the sample-based policy gradient estimation in \textsc{pomdp} and its bias under exact \textsc{is}; 2) the approximation error in \textsc{pg} when using approximate \textsc{is} from representation learning; 3) asymptotic convergence of \textsc{pg} under approximate \textsc{is}.
+
+Our work is grounded in two streams of literature: policy gradient estimation in \textsc{pomdp} \cite{baxter01pg-est,hu05pg-est,baxter00pg-pomdp} and policy-based \textsc{rl} in partially observed systems \cite{bowling18ac-pomdp,anandkumar20pg-pomdp, cayci24npg-pomdp}.  Our proposed policy gradient estimation considers the \textsc{is}-based policy, which takes \textsc{is} as input, in contrast to prior work that focuses on action-observation pairs \cite{baxter01pg-est, anandkumar20pg-pomdp}. Mathematically, we perform policy gradient over the Markov chain in the information state space, which is technically more challenging due to approximation errors in representation learning and aligns better with common practice in deep \textsc{rl}. Compared with the existing efforts on partially observable \textsc{rl} \cite{cayci24npg-pomdp}, which assumes the accessibility to latent representations, this work takes into account the approximation error in learning the \textsc{is} using neural networks. From a stochastic gradient descent perspective, we present and analyze a two-timescale gradient algorithm in which the slow-scale policy gradient is biased by the inexact \textsc{is} representation learning at the fast scale, whose convergence behavior is of primary interest. In addition, this work considers the REINFORCE-type gradient estimator \cite{williams92reinforce}, unlike most existing works on actor-critic algorithms \cite{anandkumar20pg-pomdp, bhatt21semi, cayci24npg-pomdp}. This spares us the need to study the approximation error in value function learning under \textsc{is}.
+
+
+\section{Related Works}
+\label{sec:prior}
+\paragraph{Representation Learning} Depending on the purpose, representation learning in deep \textsc{rl} can be classified into two primary categories: those developed to facilitate training \cite{silver19bias, kulkarni16intrinsic, tao25piprl} and those designed to enhance generalization in testing \cite{bellemare22generalize-rep,agarwal2021contrastive, trauble2021representation}. A shared feature of these methods is that they often aim to learn latent representations that capture the unknown system dynamics through future predictions, even though under various names, such as temporal abstraction \cite{kulkarni16intrinsic}, predictive representations \cite{sutton01psr, guo20boostrap-rep, schwarzer2021dataefficient}, forward model \cite{lesort18state-rep-control}, dynamics-aware embedding \cite{Whitney2020Dynamics-Aware}, and most recently, latent imagination/dynamics in world models \cite{hafner20wm, hafner25worldmodel}. In practice, these representation learning methods introduce auxiliary losses for future-state/latent-variable prediction \cite{hafner25worldmodel} and reward prediction \cite{jaderberg2017reinforcement}. 
+
+As we later review in \Cref{sec:pre}, such a prediction loss coincides with the self-predicting nature of the \textsc{is}, justifying our choice of \textsc{is} as the canonical latent representation when developing theoretically principled policy gradient in partially observed systems. Compared with prior empirical works on policy-based \textsc{rl} in the latent space \cite{jurgen07recurrent-pg, bowling18ac-pomdp, mahajan22approx-info}, this paper presents rigorous analysis on the policy gradient estimation and asymptotics in the space of \textsc{is}.
+
+\paragraph{Information State} As a special case of latent representations in partially observed systems, \textsc{is} is a sufficient statistic for predicting rewards and next states, leading to dynamic programming decomposition \cite{mahajan22approx-info}. Consequently, it suffices to search for the optimal \textsc{is}-policy without keeping track of the growing history of partial observations. According to the parameterization techniques, \textsc{is} can be categorized into \textit{non-parametric} (e.g., Bayesian posterior belief in \Cref{eg:belief} and \cite{kumar86stochastic}), \textit{semi-parametric} (e.g., the kernel-based method in \cite{bhatt21semi}), and parametric (e.g., by recurrent neural networks \cite{jurgen07recurrent-pg}). 
+
+Most of the existing theoretical investigations focus on the \textit{finite-state} model/automata/controller, a special non-parametric \textsc{is} encapsulating the most recent observations and an internal state, with a long history in planning and control literature \cite{kaelbling99finite-state, yu08finite-state, yuksel22finite-state, yuksel22finite-memory, cayci24npg-pomdp}. Our work differs from these prior efforts in that we study \textsc{pg} with respect to generic \textsc{is}, and particularly parametric \textsc{is}, since it adopts a data-driven approach to identify the suitable representations in complex tasks rather than relying on hand-crafted design in the non-parametric case, which is more commonly observed in deep \textsc{rl}. Moreover, we address the approximation error arising in the representation learning, where the neural network only returns \textit{approximate information states} (\textsc{ais}). Closest to our work is \cite{bhatt21semi, mahajan22approx-info}, where the authors also study policy gradient under \textsc{ais} and develop a joint representation and reinforcement learning algorithm, yet without rigorous analysis of the \textsc{pg} algorithm. Building upon these early efforts, we derive error bounds in policy estimation and gradient approximation in this work and apply them to asymptotic convergence in both single and multi-agent scenarios. 
+
+\paragraph{Policy Gradient} Since the seminal work on the policy gradient theorem \cite{sutton_PG}, policy-based \textsc{rl} has emerged as one of the most effective methods for tackling challenging tasks with large or continuous state/action spaces. Motivated by its encouraging success in deep \textsc{rl}, many past and contemporary research works have presented in-depth analysis of its estimation \cite{williams92reinforce, baxter01pg-est}, approximation \cite{kakade21pg}, asymptotics \cite{konda99two}, and finite-time sample complexity \cite{alec23sample-ac} in both single \cite{kakade21pg} and multi-agent scenarios \cite{daska20idpg}. However, most of the prior works consider fully observable environments. Little is known about the theoretical properties of \textsc{pg} under partial observability, despite its remarkable successes in applications often observed in partially observed environments powered by deep representation learning.
+
+Recently, there has been an increasing interest in investigating partially observable \textsc{rl} using \textsc{pg} \cite{anandkumar20pg-pomdp, bhatt21semi, mahajan22approx-info, cayci24npg-pomdp}, with which this work shares the same spirit. Yet, some of them assume pre-defined \textsc{is} and study \textsc{pg}'s convergence behaviors \cite{anandkumar20pg-pomdp, cayci24npg-pomdp}. While \cite{bhatt21semi, mahajan22approx-info} consider an integrated \textsc{is} and policy learning, they do not address the interplay between approximation error in learning \textsc{is} using neural networks under the current policy and the subsequent bias in policy gradient estimate using the approximate \textsc{is}.
+\section{Preliminary}
+\label{sec:pre}
+
+\paragraph{Partially Observable Markov Decision Processes}
+
+
+We consider a discrete-time finite-horizon partially observable Markov decision process (\textsc{pomdp}) described by the tuple
+$
+\mathcal{M} \coloneqq \langle \mathcal{S},\mathcal{A},\mathcal{O},P,Z,r,\rho,T\rangle,
+$
+where $\mathcal{S}$ is the state space, $\mathcal{A}$ is the action space, and $\mathcal{O}$ is the observation space. Unless otherwise stated, these spaces are assumed to be finite and are endowed with the discrete topology. Throughout this paper, calligraphic letters (e.g., $\mathcal{S}$) represent sets. A typical element of a set $\mathcal{S}$ is denoted by the corresponding lowercase letter $s\in\mathcal{S}$, while the associated random variable is written in uppercase, e.g., $S_t$. We use $\Delta(\mathcal{X})$ to denote the probability simplex over a finite set $\mathcal{X}$.
+
+The transition kernel is given by
+$P : \mathcal{S}\times \mathcal{A} \to \Delta(\mathcal{S})$, $P(s'\mid s,a) = \mathbb{P}(S_{t+1}=s'\mid S_t=s,A_t=a)$,
+and the observation kernel is given by $Z : \mathcal{S} \to \Delta(\mathcal{O})$, $
+Z(o\mid s) = \mathbb{P}(O_t=o\mid S_t=s)$.
+The reward function is denoted by $r:\mathcal{S}\times\mathcal{A}\to\mathbb{R}$, $\rho\in\Delta(\mathcal{S})$ is the initial state distribution, and $T\in\mathbb{N}$ is the decision horizon. We assume that the reward is uniformly bounded, i.e., there exists $R_{\max}<\infty$ such that $|r(s,a)|\le R_{\max}$ for all $(s,a)\in\mathcal{S}\times\mathcal{A}$.
+
+The decision process proceeds as follows. First, the initial state is sampled according to $S_1\sim \rho$, and the initial observation is sampled according to $O_1\sim Z(\cdot\mid S_1)$. At each stage $t\in\{1,\ldots,T\}$, the agent observes $O_t$, selects an action $A_t\in\mathcal{A}$ based on its available information, receives reward $R_t$, and the environment evolves according to $S_{t+1}\sim P(\cdot\mid S_t,A_t)$, leading to a new observation $O_{t+1}\sim Z(\cdot\mid S_{t+1})$. The agent does not directly observe the state $S_t$. Hence, its decision at time $t$ is based on the history $H_t \coloneqq (O_{1:t},A_{1:t-1},R_{1:t-1})$,
+with realization $h_t\in\mathcal{H}_t$. A history-dependent policy is a sequence $\pi \coloneqq (\pi_1,\ldots,\pi_T)$, where
+$\pi_t : \mathcal{H}_t \to \Delta(\mathcal{A})$, $A_t\sim\pi_t(\cdot\mid H_t)$.
+We denote by $\Pi_{\mathcal{H}}$ the class of all such history-dependent policies. Given $\pi\in\Pi_{\mathcal{H}}$, the induced distribution of the partial trajectory $\xi_t=(S_{1:t},O_{1:t},A_{1:t})$ is
+\begin{align}
+\label{eq:trajectory-law}
+\mathbb{P}^{\pi}(\xi_t)
+= \rho(s_1) Z(o_1\mid s_1)
+\prod_{\tau=1}^{t} \pi_\tau(a_\tau\mid h_\tau)
+\prod_{\tau=1}^{t-1} P(s_{\tau+1}\mid s_\tau, a_\tau) Z(o_{\tau+1}\mid s_{\tau+1}).
+\end{align}
+
+
+For a policy $\pi\in\Pi_{\mathcal{H}}$, the finite-horizon value function and the associated action-value function at a history $h_t$ are defined as
+\begin{align*}
+   V_t^{\pi}(h_t) \coloneqq
+\mathbb{E}^{\pi}\left[\sum_{\tau=t}^{T} R_{\tau}\,\middle|\,H_t=h_t\right],\qquad Q_t^{\pi}(h_t,a_t) \coloneqq
+\mathbb{E}^{\pi}\left[\sum_{\tau=t}^{T} R_{\tau}\,\middle|\,H_t=h_t,A_t=a_t\right].
+\end{align*}
+
+The optimal history-dependent value function is therefore $V_t^{\star}(h_t) \coloneqq \sup_{\pi\in\Pi_{\mathcal{H}}} V_t^{\pi}(h_t)$. The objective is to maximize the expected cumulative reward under the initial observation distribution induced by $\rho$ and $Z$. Given $\rho_O(o)\coloneqq\sum_{s\in\mathcal{S}}\rho(s)Z(o\mid s)$, the objective is
+$
+J(\pi) \coloneqq \mathbb{E}_{O_1\sim \rho_O}\left[V_1^{\pi}(O_1)\right].
+$
+
+\paragraph{Policy Gradient under Full Observability}
+
+We briefly review some basics of policy gradient in the fully observable case. This special case is obtained from the \textsc{pomdp} above by setting $\mathcal{O}=\mathcal{S}$ and $O_t=S_t$. Hence, the agent observes the Markov state directly and may use a nonstationary Markov policy. Let
+$\Pi_\Theta\coloneqq\{\pi_\theta=(\pi_{\theta,1},\ldots,\pi_{\theta,T}):\theta\in\Theta\}$
+be a class of differentiable stochastic nonstationary policies, where $\pi_{\theta,t}:\mathcal{S}\to\Delta(\mathcal{A})$ and
+$A_t\sim\pi_{\theta,t}(\cdot\mid S_t)$.
+
+For a parameterized policy $\pi_\theta$, let $V_t^{\theta}(s)$ and $Q_t^{\theta}(s,a)$ denote its finite-horizon value and action-value functions, respectively, and define the advantage function by
+$A_t^{\theta}(s,a)\coloneqq Q_t^{\theta}(s,a)-V_t^{\theta}(s)$. These value functions satisfy
+\begin{align*}
+Q_t^{\theta}(s,a)
+&=r(s,a)+\sum_{s'\in\mathcal{S}}P(s'\mid s,a)V_{t+1}^{\theta}(s'),
+&
+V_t^{\theta}(s)
+&=\sum_{a\in\mathcal{A}}\pi_{\theta,t}(a\mid s)Q_t^{\theta}(s,a),
+\end{align*}
+with terminal convention $V_{T+1}^{\theta}\equiv0$. The performance objective is
+$J(\theta)\coloneqq\mathbb{E}_{S_1\sim\rho}[V_1^{\theta}(S_1)]$.
+
+For each stage $t$, let $d_t^{\theta}\in\Delta(\mathcal{S})$ denote the state marginal induced by $\rho$, $P$, and the policy sequence $\pi_\theta$, i.e.,
+$d_t^{\theta}(s)\coloneqq\mathbb{P}^{\pi_\theta}(S_t=s)$.
+By the policy-gradient theorem \cite{sutton_PG}, interchanging the gradient and expectation gives
+\begin{align*}
+\nabla_\theta J(\theta)
+&=\sum_{t=1}^{T}\sum_{s\in\mathcal{S}}d_t^{\theta}(s)
+\sum_{a\in\mathcal{A}}\nabla_\theta \pi_{\theta,t}(a\mid s)Q_t^{\theta}(s,a)=\mathbb{E}^{\pi_\theta}\left[\sum_{t=1}^{T}
+\nabla_\theta\log\pi_{\theta,t}(A_t\mid S_t)
+Q_t^{\theta}(S_t,A_t)\right].
+\end{align*}
+This identity is the finite-horizon analogue of the standard policy-gradient theorem in \cite{sutton_PG}. It is also the basis for REINFORCE-type estimators \cite{williams92reinforce}, in which $Q_t^{\theta}(S_t,A_t)$ is replaced by the realized return $\sum_{\tau=t}^{T}R_\tau$.
+
+Let $\Pi_{\mathcal{S}}$ denote the class of nonstationary Markov policies
+$\pi=(\pi_1,\ldots,\pi_T)$, where $\pi_t:\mathcal{S}\to\Delta(\mathcal{A})$. For two policies $\pi,\pi'\in\Pi_{\mathcal{S}}$, let $d_t^{\pi}$ be the state marginal at stage $t$ under $\pi$. The finite-horizon performance-difference lemma gives
+\begin{align}
+\label{eq:finite-horizon-pdl}
+J(\pi)-J(\pi')
+&=\sum_{t=1}^{T}\mathbb{E}_{S_t\sim d_t^{\pi},\,A_t\sim\pi_t(\cdot\mid S_t)}
+\left[A_t^{\pi'}(S_t,A_t)\right].
+\end{align}
+This identity decomposes the global performance difference into one-step deviations measured by the advantage function of the reference policy $\pi'$, evaluated under the state-action marginals induced by $\pi$.
+
+Finally, we review the gradient-dominance property used in the convergence analysis of policy gradient. Consider the direct parameterization $\theta=\{\theta_{t,s,a}\}_{t,s,a}$, where $\pi_{\theta,t}(a\mid s)=\theta_{t,s,a}$ and $\theta_{t,s}\in\Delta(\mathcal{A})$. Let $\pi^\star\in\Pi_{\mathcal{S}}$ be an optimal nonstationary Markov policy, and let $\mu_t\in\Delta(\mathcal{S})$ be reference distributions satisfying
+$\operatorname{supp}(d_t^{\pi^\star})\subseteq\operatorname{supp}(\mu_t)$ for every $t$. Define the finite-horizon mismatch coefficient by
+\begin{equation}
+\label{eq:mismatch}
+C_T(\pi^\star;\mu)\coloneqq \max_{1\le t\le T}
+\left\|\frac{d_t^{\pi^\star}}{\mu_t}\right\|_\infty,
+\end{equation}
+where the ratio is interpreted componentwise on the support of $\mu_t$. Under direct parameterization, the policy-gradient identity becomes
+\begin{equation*}
+\frac{\partial J(\theta)}{\partial\theta_{t,s,a}}
+=d_t^{\theta}(s)Q_t^{\theta}(s,a).
+\end{equation*}
+Taking $\mu_t=d_t^\theta$ and assuming
+$\operatorname{supp}(d_t^{\pi^\star})\subseteq\operatorname{supp}(d_t^\theta)$
+for every $t$, the suboptimality of $\pi_\theta$ is bounded by the feasible first-order stationarity measure
+\begin{align}
+J(\pi^\star)-J(\pi_\theta)
+\le
+C_T(\pi^\star;d^\theta)
+\max_{\pi\in\Pi_{\mathcal{S}}}\sum_{t=1}^{T}\sum_{s\in\mathcal{S}}
+\sum_{a\in\mathcal{A}}
+\frac{\partial J(\theta)}{\partial \theta_{t,s,a}}
+\big(\pi_t(a\mid s)-\pi_{\theta,t}(a\mid s)\big).
+\label{eq:finite-horizon-gradient-dominance}
+\end{align}
+This inequality is the finite-horizon counterpart of the gradient-dominance condition used in policy-gradient analysis under direct parameterization \cite{kakade21pg}; see \Cref{app:proof-gradient-dominance} for the proof.
+
+\paragraph{Information State} 
+We now review the definition of an information state in the partially observable setting. Since the dimension of the history space grows with time, directly optimizing over history-dependent policies is computationally intractable. An information state addresses this issue by compressing the history into a fixed-dimensional statistic while preserving the dynamic programming equations \cite{mahajan22approx-info}.
+\begin{definition}[Information State]
+\label{def:is}
+Given a Banach space $\mathcal{X}$ endowed with its Borel $\sigma$-algebra $\mathscr{B}$, a collection of mappings $\{\sigma_t:\mathcal{H}_t\rightarrow\mathcal{X}\}_{t\geq1}$ is an information-state generator if the sequence $\{X_t=\sigma_t(H_t)\}_{t\geq1}$, referred to as the information states, satisfies the following conditions:
+ \begin{enumerate}[label=\textsc{(is-\Roman*)}, font=\normalfont]
+        \item for any $t\geq 1$, any realization $h_t\in \mathcal{H}_t$ and $a_t\in \mathcal{A}$, 
+        \begin{equation}
+        \label{eq:reward_eval}
+             \mathbb E[R_t| H_t=h_t, A_t=a_t] = \mathbb E[R_t|X_t=\sigma_t(h_t), A_t=a_t].
+        \end{equation}
+        \item for any $t\geq 1$, any realization $h_t\in \mathcal{H}_t$ and $a_t\in \mathcal{A}$, and for any Borel subset $\mathcal{Y}\subset \mathcal{X}$,
+        \begin{equation}
+        \label{eq:self-pred}
+             \mathbb{P}[X_{t+1}\in \mathcal{Y}| H_t=h_t, A_t=a_t] = \mathbb{P}[X_{t+1}\in \mathcal{Y}| X_t=\sigma_t(h_t), A_t=a_t].
+        \end{equation}
+    \end{enumerate}
+\end{definition}
+Condition (\textsc{is-I}) asserts that the information state is sufficient to evaluate the expected reward, while (\textsc{is-II}), called the self-predicting condition, requires it to be a sufficient statistic for the causal input-output mapping first outlined in \cite{nerode58state}. Although (\textsc{is-I}) is easy to verify, (\textsc{is-II}) may not be. The following two stronger and more readily verifiable conditions from \cite{mahajan22approx-info} motivate a mechanism for learning an information-state generator in a \textsc{pomdp}.
+\begin{proposition}[Adapted from Prop. 4, \cite{mahajan22approx-info}]
+\label{prop:state-like}
+Let $\{\sigma_t:\mathcal{H}_t\rightarrow\mathcal{X}\}_{t\geq1}$ be an information-state generator as in \Cref{def:is}. If the following two conditions hold, then (\textsc{is-II}) also holds.
+\begin{enumerate}[label=\textsc{(is-II\alph*)}, left=0pt, font=\normalfont]
+    \item There exists a measurable function, called information state transition, $\varphi: \mathcal{X}\times \mathcal{O}\times \mathcal{A}\rightarrow \mathcal{X}$ such that for any $t\geq 1$ and any realization $h_t\in \mathcal{H}_t$, 
+    \begin{equation}
+    \label{eq:is-transition}
+        \sigma_{t+1}(h_{t+1})=\varphi_t(\sigma_t(h_t), o_t, a_t), h_{t+1}=h_t\cup\{o_t, a_t\}, \qquad \forall o_t\in \mathcal{O}, a_t\in \mathcal{A}. 
+    \end{equation}
+    \item For any $t\geq 1$, any realization $h_t\in \mathcal{H}_t$, any choice of $a_t\in \mathcal{A}$, and any subset $\mathcal{Y}\subset \mathcal{O}$,
+    \begin{equation}
+        \mathbb{P}[O_t\in \mathcal{Y}\mid H_t=h_t, A_t=a_t] = \mathbb{P}[O_t\in \mathcal{Y}\mid X_t=\sigma_t(h_t), A_t=a_t]. 
+    \end{equation}
+\end{enumerate}
+\end{proposition}
+
+The information-state generator induces a finite-horizon, fully observable \textsc{mdp} on $\mathcal{X}$, with lifted reward function and transition kernel
+\begin{align*}
+r_t^{\sigma}(x,a)&\coloneqq \mathbb{E}[R_t\mid X_t=x,A_t=a], &
+P_t^{\sigma}(B\mid x,a)&\coloneqq \mathbb{P}(X_{t+1}\in B\mid X_t=x,A_t=a), 
+\end{align*}
+where $B\in\mathscr{B}$. A nonstationary information-state policy is a sequence
+$\pi=(\pi_1,\ldots,\pi_T)$, where
+$\pi_t:\mathcal{X}\to\Delta(\mathcal{A})$ and
+$A_t\sim\pi_t(\cdot\mid X_t)$. The corresponding Bellman equations are
+\begin{align*}
+ Q_t^{\pi}(x,a)
+&=r_t^{\sigma}(x,a)+\int_{\mathcal{X}}V_{t+1}^{\pi}(x')P_t^{\sigma}(\mathrm{d}x'\mid x,a),
+&
+ V_t^{\pi}(x)
+&=\sum_{a\in\mathcal{A}}\pi_t(a\mid x)Q_t^{\pi}(x,a),
+\end{align*}
+with terminal convention $ V_{T+1}^{\pi}\equiv0$. The optimal information-state value satisfies
+\begin{align}
+\label{eq:is-optimal-bellman}
+ V_t^\star(x)
+=\max_{a\in\mathcal{A}}\left\{r_t^{\sigma}(x,a)+\int_{\mathcal{X}} V_{t+1}^\star(x')P_t^{\sigma}(\mathrm{d}x'\mid x,a)\right\}.
+\end{align}
+Thus, when an exact information state exists, the partially observable problem can be solved by dynamic programming in the information-state space rather than the growing history space.
+
+\begin{example}[Belief State]
+\label{eg:belief}
+The canonical example of an information state in a finite \textsc{pomdp} is the Bayesian belief state \cite{kumar86stochastic}. Let
+$b_t(s)\coloneqq \mathbb{P}(S_t=s\mid H_t=h_t)$. The belief $b_t\in\Delta(\mathcal{S})$ is the posterior distribution of the unobservable state given the history. After taking action $a_t$ and observing $o_{t+1}$, the belief is updated by Bayes' rule:
+\begin{align*}
+b_{t+1}(s')
+=\varphi_t(b_t,o_{t+1},a_t)(s')
+=\frac{Z(o_{t+1}\mid s')\sum_{s\in\mathcal{S}}P(s'\mid s,a_t)b_t(s)}
+{\sum_{\bar s\in\mathcal{S}}Z(o_{t+1}\mid \bar s)\sum_{s\in\mathcal{S}}P(\bar s\mid s,a_t)b_t(s)}.
+\end{align*}
+In this case, the lifted reward is
+$r_t^{\sigma}(b,a)=\sum_{s\in\mathcal{S}}b(s)r(s,a)$, and the belief transition kernel is
+\begin{align*}
+P_t^{\sigma}(b'\mid b,a)
+=\sum_{o'\in\mathcal{O}}\mathbf{1}\{b'=\varphi_t(b,o',a)\}
+\sum_{s,s'\in\mathcal{S}}b(s)P(s'\mid s,a)Z(o'\mid s').
+\end{align*}
+The belief-state \textsc{mdp} is therefore fully observable on the belief space $\Delta(\mathcal{S})$, although this space may be continuous even when the original \textsc{pomdp} has finite state, action, and observation spaces.    
+\end{example}
+
+\paragraph{Approximate Information State}
+In deep reinforcement learning, the learned representation is rarely an exact belief state or an exact sufficient statistic. Instead, a parameterized encoder, such as a recurrent neural network or transformer, maps the history to a latent variable that is only approximately sufficient. This motivates the notion of an approximate information state introduced in \cite{mahajan22approx-info}. For a Banach space $\mathcal{X}$, let $\mathcal{P}(\mathcal{X})$ denote the set of Borel probability measures on $\mathcal{X}$. Before presenting the formal definition, we recall the integral probability metric between two measures $\mu,\nu\in\mathcal{P}(\mathcal{X})$:
+\begin{equation}
+\label{eq:ipm}
+d_{\mathfrak{F}}(\mu,\nu)
+\coloneqq \sup_{f\in\mathfrak{F}}
+\left|\int_{\mathcal{X}}f(x)\mu(\mathrm{d}x)-\int_{\mathcal{X}}f(x)\nu(\mathrm{d}x)\right|,
+\end{equation}
+where $\mathfrak{F}$ is a prescribed class of measurable test functions. Different choices of $\mathfrak{F}$ recover commonly used discrepancies, including total variation distance, the $1$-Wasserstein distance, and maximum mean discrepancy \cite{muller97ipm}. For a measurable function $f$, define the associated Minkowski functional
+$\rho_{\mathfrak{F}}(f)\coloneqq\inf\{c>0:c^{-1}f\in\mathfrak{F}\}$. It follows from \eqref{eq:ipm} that
+\begin{equation*}
+\left|\int_{\mathcal{X}}f\,\mathrm{d}\mu-\int_{\mathcal{X}}f\,\mathrm{d}\nu\right|
+\leq \rho_{\mathfrak{F}}(f)d_{\mathfrak{F}}(\mu,\nu).
+\end{equation*}
+
+\begin{definition}[Approximate Information State]
+\label{def:ais}
+Given a Banach space $\mathcal{X}$, a collection of mappings $\{\sigma_t:\mathcal{H}_t\rightarrow\mathcal{X}\}_{t\geq1}$, approximate reward functions $\{ r^{\sigma}_t:\mathcal{X}\times\mathcal{A}\rightarrow\mathbb{R}\}_{t=1}^{T}$, and approximate transition kernels $\{ P^{\sigma}_t:\mathcal{X}\times\mathcal{A}\rightarrow\mathcal{P}(\mathcal{X})\}_{t=1}^{T}$ form an $\{(\varepsilon_t,\delta_t)\}_{t=1}^{T}$-approximate information state generator if the sequence $\{X_t=\sigma_t(H_t)\}_{t\geq1}$ satisfies
+\begin{enumerate}[label=\textsc{(ais-\Roman*)}, font=\normalfont]
+    \item for any $t\in\{1,\ldots,T\}$, any realization $h_t\in\mathcal{H}_t$, and any $a_t\in\mathcal{A}$,
+    \begin{equation}
+    \label{eq:ais-reward}
+    \left|\mathbb{E}[R_t\mid H_t=h_t,A_t=a_t]
+    -r^{\sigma}_t(\sigma_t(h_t),a_t)\right|\leq\varepsilon_t;
+    \end{equation}
+    \item for any $t\in\{1,\ldots,T\}$, any realization $h_t\in\mathcal{H}_t$, and any $a_t\in\mathcal{A}$,
+    \begin{equation}
+    \label{eq:ais-transition}
+    d_{\mathfrak{F}}\left(
+    \mathbb{P}(X_{t+1}\in\cdot\mid H_t=h_t,A_t=a_t),
+    P^{\sigma}_t(\cdot\mid\sigma_t(h_t),a_t)
+    \right)\leq\delta_t.
+    \end{equation}
+\end{enumerate}
+\end{definition}
+The condition (\textsc{ais-I}) is the approximate counterpart of reward sufficiency, while (\textsc{ais-II}) requires the learned representation to predict its next value up to an error measured by $d_{\mathfrak{F}}$. An exact information state is recovered when $\varepsilon_t=\delta_t=0$ and the approximate models coincide with the corresponding conditional reward and transition kernel. 
+
+An approximate information state induces an approximate finite-horizon dynamic program on $\mathcal{X}$. With terminal convention $\widehat V_{T+1}\equiv0$, define recursively
+\begin{align}
+\widehat Q_t(x,a)
+&\coloneqq  r^{\sigma}_t(x,a)
++\int_{\mathcal{X}}\widehat V_{t+1}(x')
+ P^{\sigma}_t(\mathrm{d}x'\mid x,a),
+\label{eq:ais-bellman-q}\\
+\widehat V_t(x)
+&\coloneqq \max_{a\in\mathcal{A}}\widehat Q_t(x,a).
+\label{eq:ais-bellman-v}
+\end{align}
+The one-step approximation errors accumulate over the horizon, as summarized below.
+
+\begin{proposition}[Adapted from Thm. 9, \cite{mahajan22approx-info}]
+\label{prop:ais-value-bound}
+Suppose $\{\sigma_t, r^{\sigma}_t, P^{\sigma}_t\}_{t=1}^{T}$ is an $\{(\varepsilon_t,\delta_t)\}_{t=1}^{T}$-approximate information state generator. Let $\widehat Q_t$ and $\widehat V_t$ be defined by \eqref{eq:ais-bellman-q}--\eqref{eq:ais-bellman-v}, and define $\alpha_{T+1}=0$ and
+\begin{equation}
+\label{eq:ais-error-recursion}
+\alpha_t\coloneqq\varepsilon_t
++\rho_{\mathfrak{F}}(\widehat V_{t+1})\delta_t+\alpha_{t+1},
+\qquad t=T,\ldots,1.
+\end{equation}
+Then, for any $h_t\in\mathcal{H}_t$ and $a_t\in\mathcal{A}$,
+\begin{equation}
+\label{eq:ais-value-bound}
+\left|Q_t^\star(h_t,a_t)-\widehat Q_t(\sigma_t(h_t),a_t)\right|\leq\alpha_t,
+\qquad
+\left|V_t^\star(h_t)-\widehat V_t(\sigma_t(h_t))\right|\leq\alpha_t.
+\end{equation}
+Moreover, let $\pi=(\pi_1,\ldots,\pi_T)$ be a nonstationary policy, where each $\pi_t:\mathcal X\to\Delta(\mathcal A)$ is greedy with respect to $\widehat Q_t$, and let the induced history-dependent policy be $\pi_t^\sigma=\pi_t\circ\sigma_t$. Then,
+\begin{equation}
+\label{eq:ais-policy-bound}
+\left|Q_t^\star(h_t,a_t)-Q_t^{\pi^\sigma}(h_t,a_t)\right|\leq2\alpha_t,
+\qquad
+\left|V_t^\star(h_t)-V_t^{\pi^\sigma}(h_t)\right|\leq2\alpha_t.
+\end{equation}
+\end{proposition}
+Thus, approximate reward evaluation and self-prediction are sufficient to recover an approximately optimal policy, with a loss controlled by their cumulative one-step errors. This observation provides the basis for studying how representation-learning error propagates to the policy-gradient estimation and optimization developed in the next section.
+
+\section{Policy Gradient with Approximate Information}
+\label{sec:pg}
+
+The main objectives of this section are two-fold: 1) establishing the policy gradient theorem under \textsc{ais}, and characterizing the estimating bias originating from i) the \textsc{ais} and ii) the use of sample rewards directly without using the \textsc{ais}-reward mapping; 2) establishing convergence results under the biased gradient estimate, which involves extending the performance difference and gradient dominance lemmas above to the \textsc{ais} case.  We begin by imposing the standing assumptions used throughout this section.
+
+\begin{assumption}[Finite model and bounded rewards]
+\label{ass:finite-pomdp}
+The decision horizon $T$ and the state, action, and observation spaces $\mathcal S$, $\mathcal A$, and $\mathcal O$ are finite. Moreover, the reward function is uniformly bounded: there exists a constant $R_{\max}<\infty$ such that
+$|r(s,a)|\leq R_{\max}$, for $(s,a)\in\mathcal S\times\mathcal A$.
+
+\end{assumption}
+
+\begin{assumption}[Finite approximate information-state space]
+\label{ass:finite-ais-space}
+The approximate information-state space $\mathcal X$ is finite, i.e., $|\mathcal X|<\infty$. The same space $\mathcal X$ is used at every stage, although the generators $\sigma_t:\mathcal H_t\to\mathcal X$ may depend on $t$.
+\end{assumption}
+
+\begin{remark}
+The finiteness requirement in \Cref{ass:finite-ais-space} is imposed to establish gradient dominance under the stage-dependent direct policy parameterization introduced below; it is not intrinsic to the definition of an approximate information state. A canonical example is a quantized belief state \cite{yuksel17finite}. Given the belief state $b_t\in\Delta(\mathcal S)$ from \Cref{eg:belief}, let $q:\Delta(\mathcal S)\to\mathcal X$ be a quantizer with finite range and define $\sigma_t(h_t)\coloneqq q(b_t)$. The resulting representation takes values in the finite set $\mathcal X$, while the quantization error can be incorporated into the \textsc{ais} errors.
+\end{remark}
+
+\begin{assumption}[Direct nonstationary policy parameterization]
+\label{ass:direct-nonstationary-policy}
+The policy class on $\mathcal X$ consists of all stochastic nonstationary Markov policies and is equipped with the stage-dependent direct parameterization
+$\Theta\coloneqq\prod_{t=1}^{T}\prod_{x\in\mathcal X}\Delta(\mathcal A)$, $\pi_{\theta,t}(a\mid x)\coloneqq \theta_{t,x,a}$,
+where $\theta_{t,x}\in\Delta(\mathcal A)$ for every $t\in\{1,\ldots,T\}$ and $x\in\mathcal X$. The corresponding history-dependent policy is induced by the approximate information-state generator according to
+$\pi_{\theta,t}^{\sigma}(a\mid h_t)\coloneqq\pi_{\theta,t}\bigl(a\mid\sigma_t(h_t)\bigr)$.
+\end{assumption}
+
+\begin{assumption}[\textsc{ais} oracle]
+\label{ass:ais-oracle}
+A fixed $\{(\varepsilon_t,\delta_t)\}_{t=1}^{T}$-approximate information-state generator
+\(
+\left\{
+\sigma_t,
+r_t^{\sigma},
+P_t^{\sigma}
+\right\}_{t=1}^{T}
+\)
+satisfying \Cref{def:ais} is available, together with the initial distribution of $X_1$.
+\end{assumption}
+
+\begin{remark}
+\Cref{ass:ais-oracle} separates the effect of approximate information from that of representation learning and stochastic estimation. The generator and the approximate model are independent of the policy parameter $\theta$ and remain fixed throughout the policy-gradient dynamics. Moreover, the quantities supplied by the oracle are evaluated exactly, so that the only approximation errors considered in this section are the one-step \textsc{ais} errors $\{(\varepsilon_t,\delta_t)\}_{t=1}^{T}$. The concurrent learning of the policy and the approximate information-state generator will be studied separately in a later section.
+\end{remark}
+
+Denote by $\Pi_{\mathcal X}$ the class of all stochastic nonstationary Markov policies on $\mathcal X$. For $\pi\in\Pi_{\mathcal X}$, let $\pi^{\sigma}\in\Pi_{\mathcal H}$ be its induced history-dependent policy,
+\(
+\pi_t^{\sigma}(a\mid h_t)
+\coloneqq \pi_t(a\mid\sigma_t(h_t)).
+\)
+In this section, policy performance is always evaluated in the true \textsc{pomdp} using the realized rewards:
+\(
+J(\pi)
+\coloneqq
+\mathbb E^{\pi^{\sigma}}
+\left[\sum_{t=1}^{T}R_t\right].
+\)
+We write $V_t^\pi(h_t)$, $Q_t^\pi(h_t,a)$, and
+$A_t^\pi(h_t,a)\coloneqq Q_t^\pi(h_t,a)-V_t^\pi(h_t)$
+for the true-return value functions of $\pi^{\sigma}$, as defined in \Cref{sec:pre}. Let
+\(
+d_t^\pi(x)\coloneqq
+\mathbb P^{\pi^{\sigma}}(X_t=x)
+\)
+be the true stage-$t$ marginal of the approximate information state. This marginal should not be confused with the marginal generated by the approximate transition kernels.
+
+An approximate information state need not be sufficient for policy evaluation. Consequently, $Q_t^\pi(h_t,a)$ need not be constant over histories having the same value of $\sigma_t(h_t)$. To retain the information lost by compression, for any target policy $\pi'$ and behavior policy $\pi$, define, whenever $d_t^\pi(x)>0$,
+\begin{align}
+\overline Q_t^{\pi'\mid\pi}(x,a)
+&\coloneqq
+\mathbb E^{\pi^{\sigma}}
+\left[Q_t^{\pi'}(H_t,a)\mid X_t=x\right],
+\label{eq:behavior-aggregated-q}\\
+\overline V_t^{\pi'\mid\pi}(x)
+&\coloneqq
+\sum_{b\in\mathcal A}\pi'_t(b\mid x)
+\overline Q_t^{\pi'\mid\pi}(x,b),
+\qquad
+\overline A_t^{\pi'\mid\pi}(x,a)
+\coloneqq
+\overline Q_t^{\pi'\mid\pi}(x,a)
+-\overline V_t^{\pi'\mid\pi}(x).
+\label{eq:behavior-aggregated-advantage}
+\end{align}
+%The superscript after the vertical bar records the distribution of histories used in the conditional expectation; it is essential when $X_t$ is only approximate.
+
+\begin{lemma}
+\label{lem:true-ais-performance-difference}
+For any $\pi,\pi'\in\Pi_{\mathcal X}$,
+\begin{align}
+J(\pi)-J(\pi')
+&=\sum_{t=1}^{T}
+\mathbb E_{\substack{X_t\sim d_t^\pi\\
+A_t\sim\pi_t(\cdot\mid X_t)}}
+\left[\overline A_t^{\pi'\mid\pi}(X_t,A_t)\right]
+\label{eq:true-ais-pdl}\\
+&=\sum_{t=1}^{T}\sum_{x\in\mathcal X}d_t^\pi(x)
+\sum_{a\in\mathcal A}
+\bigl(\pi_t(a\mid x)-\pi'_t(a\mid x)\bigr)
+\overline Q_t^{\pi'\mid\pi}(x,a).
+\label{eq:true-ais-pdl-q}
+\end{align}
+\end{lemma}
+
+The identity in \Cref{lem:true-ais-performance-difference} uses neither the approximate reward $r_t^{\sigma}$ nor the approximate kernel $P_t^{\sigma}$. Thus, it applies directly to a REINFORCE-type procedure that selects actions using $X_t$ but uses sampled environment rewards. If $X_t$ is an exact information state, $Q_t^{\pi'}(h_t,a)$ factors through $\sigma_t(h_t)$ and the dependence on the behavior policy after the vertical bar disappears, recovering the usual finite-horizon performance-difference lemma. 
+
+For the optimization analysis, it is useful to replace the behavior-aggregated value in \eqref{eq:true-ais-pdl-q} by a value local to the target policy. We first record the approximation error that makes this replacement possible. Define the policy-evaluation functions in the approximate model by $\widehat V_{T+1}^\pi\equiv0$ and
+\begin{align}
+\widehat Q_t^\pi(x,a)
+&\coloneqq r_t^{\sigma}(x,a)
++\int_{\mathcal X}
+\widehat V_{t+1}^\pi(x')
+P_t^{\sigma}(\mathrm dx'\mid x,a),
+\label{eq:ais-policy-evaluation-q}\\
+\widehat V_t^\pi(x)
+&\coloneqq
+\sum_{a\in\mathcal A}\pi_t(a\mid x)\widehat Q_t^\pi(x,a).
+\label{eq:ais-policy-evaluation-v}
+\end{align}
+
+For the remainder of this section, take the IPM test-function class to be the supremum-norm unit ball
+\(
+\mathfrak F
+\coloneqq
+\{f:\mathcal X\to\mathbb R:\|f\|_\infty\leq1\}.
+\)
+Then $d_{\mathfrak F}$ is the total-variation IPM (up to the conventional factor of two) and
+$\rho_{\mathfrak F}(f)=\|f\|_\infty$.
+Since the true reward is bounded, we assume that the approximate reward model is chosen so that
+\(
+\max_{x\in\mathcal X,\,a\in\mathcal A}
+|r_t^\sigma(x,a)|
+\leq R_{\max}+\varepsilon_t.
+\)
+Consequently, for every policy $\pi\in\Pi_{\mathcal X}$,
+\(
+\|\widehat V_{t+1}^\pi\|_\infty
+\leq\sum_{k=t+1}^{T}(R_{\max}+\varepsilon_k).
+\)
+Using this uniform value bound, let $\beta_{T+1}=0$ and, backward in time, set
+\begin{equation}
+\beta_t
+\coloneqq
+\varepsilon_t
++\left(\sum_{k=t+1}^{T}(R_{\max}+\varepsilon_k)\right)\delta_t
++\beta_{t+1}.
+\label{eq:ais-policy-evaluation-error}
+\end{equation}
+
+\begin{proposition}[Policy-evaluation error]
+\label{prop:true-ais-policy-evaluation}
+For every $\pi\in\Pi_{\mathcal X}$, $h_t\in\mathcal H_t$, and $a\in\mathcal A$,
+\begin{equation}
+\left|Q_t^\pi(h_t,a)
+-\widehat Q_t^\pi(\sigma_t(h_t),a)\right|
+\leq\beta_t,
+\qquad
+\left|V_t^\pi(h_t)
+-\widehat V_t^\pi(\sigma_t(h_t))\right|
+\leq\beta_t.
+\label{eq:true-ais-policy-evaluation-bound}
+\end{equation}
+\end{proposition}
+
+Define the quantities
+$\overline Q_t^\pi\coloneqq\overline Q_t^{\pi\mid\pi}$,
+$\overline V_t^\pi\coloneqq\overline V_t^{\pi\mid\pi}$, and
+$\overline A_t^\pi\coloneqq\overline A_t^{\pi\mid\pi}$.
+These are the true-return quantities where the target policy and behavior policy coincide.
+
+\begin{corollary}[Approximate performance difference]
+\label{cor:approx-ais-performance-difference}
+Let $\pi,\pi'\in\Pi_{\mathcal X}$ and suppose
+$\operatorname{supp}(d_t^\pi)\subseteq\operatorname{supp}(d_t^{\pi'})$
+for every $t$. Define the policy-local advantage term
+\begin{align}
+\mathcal P_T(\pi,\pi')
+&\coloneqq
+\sum_{t=1}^{T}
+\mathbb E_{\substack{X_t\sim d_t^\pi\\
+A_t\sim\pi_t(\cdot\mid X_t)}}
+\left[\overline A_t^{\pi'}(X_t,A_t)\right],
+\label{eq:policy-local-advantage-term}
+\end{align}
+and let
+\begin{align}
+\mathcal E_T(\pi,\pi')
+&\coloneqq
+2\sum_{t=1}^{T}\beta_t
+\mathbb E_{X_t\sim d_t^\pi}
+\left[\left\|\pi_t(\cdot\mid X_t)
+-\pi'_t(\cdot\mid X_t)\right\|_1\right]
+\leq4\sum_{t=1}^{T}\beta_t.
+\label{eq:approx-ais-pdl-error}
+\end{align}
+Then the performance difference satisfies the explicit two-sided bound
+\begin{equation}
+\mathcal P_T(\pi,\pi')-\mathcal E_T(\pi,\pi')
+\leq J(\pi)-J(\pi')
+\leq \mathcal P_T(\pi,\pi')+\mathcal E_T(\pi,\pi').
+\label{eq:approx-ais-pdl}
+\end{equation}
+\end{corollary}
+
+The presence of $\varepsilon_t$ in \eqref{eq:ais-policy-evaluation-error} is necessary in general. Sampling the true reward ensures that true-reward-based value function is the optimized objective, but two histories compressed to the same approximate information state may still have different conditional expected rewards. Condition \textsc{(ais-I)} controls precisely this discrepancy.
+
+We now connect the approximate performance-difference bound to first-order stationarity. Under the direct parameterization in \Cref{ass:direct-nonstationary-policy}, write $J(\theta)\coloneqq J(\pi_\theta)$ and $d_t^\theta\coloneqq d_t^{\pi_\theta}$. Differentiating the true trajectory law gives the true-reward policy-gradient identity
+\begin{equation}
+\frac{\partial J(\theta)}{\partial\theta_{t,x,a}}
+=d_t^\theta(x)\overline Q_t^{\pi_\theta}(x,a).
+\label{eq:true-ais-direct-policy-gradient}
+\end{equation}
+Thus, although the policy uses the approximate information state, a REINFORCE estimator formed from the realized rewards estimates the gradient of the true objective $J$.
+
+Let $\pi^\star\in\arg\max_{\pi\in\Pi_{\mathcal X}}J(\pi)$ be an optimal policy within the AIS-based policy class. For a parameter $\theta$ satisfying
+$\operatorname{supp}(d_t^{\pi^\star})\subseteq\operatorname{supp}(d_t^\theta)$
+at every stage, define the AIS occupancy-mismatch coefficient
+\begin{equation}
+C_T(\pi^\star;d^\theta)
+\coloneqq
+\max_{1\leq t\leq T}
+\left\|\frac{d_t^{\pi^\star}}{d_t^\theta}\right\|_\infty,
+\label{eq:ais-mismatch}
+\end{equation}
+where the ratio is taken componentwise on $\operatorname{supp}(d_t^\theta)$. Also define the feasible first-order stationarity measure
+\begin{equation}
+\mathcal G(\theta)
+\coloneqq
+\max_{\pi\in\Pi_{\mathcal X}}
+\sum_{t=1}^{T}\sum_{x\in\mathcal X}\sum_{a\in\mathcal A}
+\frac{\partial J(\theta)}{\partial\theta_{t,x,a}}
+\bigl(\pi_t(a\mid x)-\pi_{\theta,t}(a\mid x)\bigr).
+\label{eq:ais-stationarity-measure}
+\end{equation}
+
+\begin{lemma}[Approximate gradient dominance]
+\label{lem:ais-gradient-dominance}
+Under \Cref{ass:finite-pomdp,ass:finite-ais-space,ass:direct-nonstationary-policy,ass:ais-oracle}, together with the supremum-norm IPM specialization and approximate-reward bound above, for every $\theta$ satisfying the support condition,
+\begin{align}
+J(\pi^\star)-J(\pi_\theta)
+&\leq
+C_T(\pi^\star;d^\theta)\mathcal G(\theta)
++\mathcal E_T(\pi^\star,\pi_\theta)
+\label{eq:ais-gradient-dominance-refined}\\
+&\leq
+C_T(\pi^\star;d^\theta)\mathcal G(\theta)
++4\sum_{t=1}^{T}\beta_t.
+\label{eq:ais-gradient-dominance}
+\end{align}
+\end{lemma}
+
+The error in \Cref{lem:ais-gradient-dominance} comes from replacing the behavior-aggregated values in the exact performance-difference identity by the policy-local values appearing in the true policy gradient. No additional gradient-approximation term is needed because \eqref{eq:true-ais-direct-policy-gradient} is based on true returns. When $\varepsilon_t=\delta_t=0$ for every $t$, we have $\beta_t=0$, and \eqref{eq:ais-gradient-dominance} reduces to the standard finite-horizon gradient-dominance inequality on the information-state space.
+
+\section{Experiment}
+\label{sec:exp}
+
+\section{Conclusion}
+
+\bibliographystyle{ieeetr}
+\bibliography{ref}
+\begin{appendices}
+\section{Technical Proofs}   
+\subsection{Proof of Gradient Dominance in Finite Horizon MDP}
+\label{app:proof-gradient-dominance}
+We first establish a slightly more general inequality for the reference distributions $\{\mu_t\}_{t=1}^T$. By the performance difference lemma in \eqref{eq:finite-horizon-pdl},
+\begin{align}
+J(\pi^\star)-J(\pi_\theta)
+&=\sum_{t=1}^T\sum_{s\in\mathcal S}d_t^{\pi^\star}(s)
+\sum_{a\in\mathcal A}\pi_t^\star(a\mid s)A_t^\theta(s,a)\notag\\
+&\leq \sum_{t=1}^T\sum_{s\in\mathcal S}d_t^{\pi^\star}(s)
+\max_{a\in\mathcal A}A_t^\theta(s,a)\notag\\
+&\leq C_T(\pi^\star;\mu)
+\sum_{t=1}^T\sum_{s\in\mathcal S}\mu_t(s)
+\max_{a\in\mathcal A}A_t^\theta(s,a).
+\label{eq:general-gradient-dominance-proof}
+\end{align}
+The last inequality follows from the definition of $C_T(\pi^\star;\mu)$ and the fact that $\max_a A_t^\theta(s,a)\geq0$. For every $(t,s)$,
+\begin{align*}
+\max_{a\in\mathcal A}A_t^\theta(s,a)
+&=\max_{p\in\Delta(\mathcal A)}
+\sum_{a\in\mathcal A}p(a)A_t^\theta(s,a)\\
+&=\max_{p\in\Delta(\mathcal A)}
+\sum_{a\in\mathcal A}
+\big(p(a)-\pi_{\theta,t}(a\mid s)\big)Q_t^\theta(s,a),
+\end{align*}
+where the second equality uses
+$\sum_a\pi_{\theta,t}(a\mid s)A_t^\theta(s,a)=0$.
+Because a policy in $\Pi_{\mathcal S}$ can choose a distribution independently for every $(t,s)$, substituting this identity into \eqref{eq:general-gradient-dominance-proof} gives
+\begin{align}
+J(\pi^\star)-J(\pi_\theta)
+\leq C_T(\pi^\star;\mu)
+\max_{\pi\in\Pi_{\mathcal S}}
+\sum_{t=1}^T\sum_{s\in\mathcal S}\mu_t(s)
+\sum_{a\in\mathcal A}Q_t^\theta(s,a)
+\big(\pi_t(a\mid s)-\pi_{\theta,t}(a\mid s)\big).
+\label{eq:general-gradient-dominance}
+\end{align}
+
+It remains to connect this bound to the gradient of $J$. Under the stage-dependent direct parameterization, the finite-horizon policy-gradient theorem yields
+\begin{equation*}
+\frac{\partial J(\theta)}{\partial\theta_{t,s,a}}
+=d_t^\theta(s)Q_t^\theta(s,a).
+\end{equation*}
+Taking $\mu_t=d_t^\theta$ in \eqref{eq:general-gradient-dominance} gives exactly \eqref{eq:finite-horizon-gradient-dominance}.
+\subsection{Proof of Lemma 1}
+\label{app:proof-ais-performance-difference}
+
+\begin{proof}[Proof of \Cref{lem:true-ais-performance-difference}]
+Fix $\pi,\pi'\in\Pi_{\mathcal X}$ and use the terminal convention $V_{T+1}^{\pi'}\equiv0$. Recall that $Q_t^{\pi'}$ and $V_t^{\pi'}$ are the true-return value functions of the history-dependent policy $(\pi')^\sigma$. The Bellman recursion on the history space gives
+\begin{align*}
+\mathbb E^{\pi^{\sigma}}
+\left[A_t^{\pi'}(H_t,A_t)\right]
+&=\mathbb E^{\pi^{\sigma}}
+\left[Q_t^{\pi'}(H_t,A_t)-V_t^{\pi'}(H_t)\right]\\
+&=\mathbb E^{\pi^{\sigma}}
+\left[R_t+V_{t+1}^{\pi'}(H_{t+1})-V_t^{\pi'}(H_t)\right].
+\end{align*}
+Summing over $t$ telescopes, so
+\begin{align*}
+\sum_{t=1}^{T}
+\mathbb E^{\pi^{\sigma}}
+\left[A_t^{\pi'}(H_t,A_t)\right]
+&=J(\pi)-\mathbb E^{\pi^\sigma}
+\left[V_1^{\pi'}(H_1)\right].
+\end{align*}
+The distribution of $H_1=O_1$ is independent of the policy. Hence,
+$\mathbb E^{\pi^\sigma}[V_1^{\pi'}(H_1)]=J(\pi')$, and therefore
+\begin{equation}
+\sum_{t=1}^{T}
+\mathbb E^{\pi^{\sigma}}
+\left[A_t^{\pi'}(H_t,A_t)\right]
+=J(\pi)-J(\pi').
+\label{eq:history-space-pdl-proof}
+\end{equation}
+
+It remains to express the left-hand side using quantities defined on $\mathcal X$. Fix $x\in\operatorname{supp}(d_t^\pi)$. Under the induced policy $\pi^\sigma$, the action $A_t$ is conditionally independent of $H_t$ given $X_t$, and its conditional law given $X_t=x$ is $\pi_t(\cdot\mid x)$. Consequently, for every $a$ such that $\pi_t(a\mid x)>0$,
+\begin{align*}
+&\mathbb E^{\pi^\sigma}
+\left[Q_t^{\pi'}(H_t,a)\mid X_t=x,A_t=a\right]\\
+&\qquad=
+\mathbb E^{\pi^\sigma}
+\left[Q_t^{\pi'}(H_t,a)\mid X_t=x\right]
+=\overline Q_t^{\pi'\mid\pi}(x,a).
+\end{align*}
+Moreover, since $(\pi')^\sigma_t(\cdot\mid h_t)=\pi'_t(\cdot\mid\sigma_t(h_t))$,
+\begin{align*}
+\mathbb E^{\pi^\sigma}
+\left[V_t^{\pi'}(H_t)\mid X_t=x\right]
+&=\sum_{b\in\mathcal A}\pi'_t(b\mid x)
+\mathbb E^{\pi^\sigma}
+\left[Q_t^{\pi'}(H_t,b)\mid X_t=x\right]\\
+&=\overline V_t^{\pi'\mid\pi}(x).
+\end{align*}
+It follows that
+\begin{align*}
+\mathbb E^{\pi^\sigma}
+\left[A_t^{\pi'}(H_t,A_t)\mid X_t=x\right]
+&=\sum_{a\in\mathcal A}\pi_t(a\mid x)
+\overline A_t^{\pi'\mid\pi}(x,a).
+\end{align*}
+Taking expectation with respect to $X_t\sim d_t^\pi$, summing over $t$, and applying \eqref{eq:history-space-pdl-proof} proves \eqref{eq:true-ais-pdl}. Finally, for every $x\in\operatorname{supp}(d_t^\pi)$,
+\begin{align*}
+\sum_{a\in\mathcal A}\pi_t(a\mid x)
+\overline A_t^{\pi'\mid\pi}(x,a)
+&=\sum_{a\in\mathcal A}\pi_t(a\mid x)
+\overline Q_t^{\pi'\mid\pi}(x,a)
+-\sum_{a\in\mathcal A}\pi'_t(a\mid x)
+\overline Q_t^{\pi'\mid\pi}(x,a)\\
+&=\sum_{a\in\mathcal A}
+\bigl(\pi_t(a\mid x)-\pi'_t(a\mid x)\bigr)
+\overline Q_t^{\pi'\mid\pi}(x,a),
+\end{align*}
+which proves \eqref{eq:true-ais-pdl-q}.
+\end{proof}
+
+\subsection{Proofs of the Approximation Results}
+
+\begin{proof}[Proof of \Cref{prop:true-ais-policy-evaluation}]
+We use backward induction. Both $V_{T+1}^\pi$ and $\widehat V_{T+1}^\pi$ are identically zero, so the value bound holds at $T+1$. Suppose it holds at stage $t+1$. Fix $h_t\in\mathcal H_t$ and $a\in\mathcal A$, and write $x=\sigma_t(h_t)$. Adding and subtracting the expectation of $\widehat V_{t+1}^\pi(X_{t+1})$ under the true conditional law gives
+\begin{align*}
+&\left|Q_t^\pi(h_t,a)-\widehat Q_t^\pi(x,a)\right|\\
+&\quad\leq
+\left|\mathbb E[R_t\mid H_t=h_t,A_t=a]
+-r_t^{\sigma}(x,a)\right|\\
+&\qquad+
+\mathbb E\left[
+\left|V_{t+1}^\pi(H_{t+1})
+-\widehat V_{t+1}^\pi(X_{t+1})\right|
+\,\middle|\,H_t=h_t,A_t=a\right]\\
+&\qquad+
+\left|
+\mathbb E\left[\widehat V_{t+1}^\pi(X_{t+1})
+\mid H_t=h_t,A_t=a\right]
+-\int\widehat V_{t+1}^\pi(x')
+P_t^{\sigma}(\mathrm dx'\mid x,a)
+\right|.
+\end{align*}
+The first term is at most $\varepsilon_t$ by \textsc{(ais-I)}, and the second is at most $\beta_{t+1}$ by the induction hypothesis. For the third term, the choice of $\mathfrak F_\infty$ and \textsc{(ais-II)} imply
+\begin{align*}
+&\left|
+\mathbb E\left[\widehat V_{t+1}^\pi(X_{t+1})
+\mid H_t=h_t,A_t=a\right]
+-\int\widehat V_{t+1}^\pi(x')
+P_t^{\sigma}(\mathrm dx'\mid x,a)
+\right|\\
+&\qquad\leq
+\rho_{\mathfrak F_\infty}(\widehat V_{t+1}^\pi)\delta_t
+=\|\widehat V_{t+1}^\pi\|_\infty\delta_t\\
+&\qquad\leq
+\left(\sum_{k=t+1}^{T}(R_{\max}+\varepsilon_k)\right)\delta_t.
+\end{align*}
+Combining the three bounds and using \eqref{eq:ais-policy-evaluation-error} yields
+\begin{equation*}
+\left|Q_t^\pi(h_t,a)-\widehat Q_t^\pi(x,a)\right|
+\leq\beta_t.
+\end{equation*}
+Finally, since both value functions average their respective action-value functions using the same distribution $\pi_t(\cdot\mid x)$,
+\begin{align*}
+\left|V_t^\pi(h_t)-\widehat V_t^\pi(x)\right|
+&\leq
+\sum_{a\in\mathcal A}\pi_t(a\mid x)
+\left|Q_t^\pi(h_t,a)-\widehat Q_t^\pi(x,a)\right|
+\leq\beta_t.
+\end{align*}
+This completes the induction.
+\end{proof}
+
+\begin{proof}[Proof of \Cref{cor:approx-ais-performance-difference}]
+Fix $t$ and $x\in\operatorname{supp}(d_t^\pi)$. The support condition ensures that $x\in\operatorname{supp}(d_t^{\pi'})$ as well, so both behavior-aggregated values below are well-defined. Averaging the first bound in \Cref{prop:true-ais-policy-evaluation} over $H_t$ conditional on $X_t=x$, first under $\pi^\sigma$ and then under $(\pi')^\sigma$, gives
+\begin{align*}
+\left|\overline Q_t^{\pi'\mid\pi}(x,a)
+-\widehat Q_t^{\pi'}(x,a)\right|
+&\leq\beta_t,\\
+\left|\overline Q_t^{\pi'}(x,a)
+-\widehat Q_t^{\pi'}(x,a)\right|
+&\leq\beta_t.
+\end{align*}
+The triangle inequality therefore yields
+\begin{equation}
+\left|\overline Q_t^{\pi'\mid\pi}(x,a)
+-\overline Q_t^{\pi'}(x,a)\right|
+\leq2\beta_t.
+\label{eq:aggregated-q-change-bound}
+\end{equation}
+
+Moreover, by the definition of $\overline A_t^{\pi'}$,
+\begin{equation*}
+\sum_a\bigl(\pi_t(a\mid x)-\pi'_t(a\mid x)\bigr)
+\overline Q_t^{\pi'}(x,a)
+=\sum_a\pi_t(a\mid x)\overline A_t^{\pi'}(x,a)
+\end{equation*}
+for every such $x$. Hence, subtracting \eqref{eq:policy-local-advantage-term} from the exact identity \eqref{eq:true-ais-pdl-q} gives
+\begin{align*}
+&J(\pi)-J(\pi')-\mathcal P_T(\pi,\pi')\\
+&\quad=
+\sum_{t=1}^{T}\sum_{x\in\mathcal X}d_t^\pi(x)
+\sum_{a\in\mathcal A}
+\bigl(\pi_t(a\mid x)-\pi'_t(a\mid x)\bigr)
+\left(
+\overline Q_t^{\pi'\mid\pi}(x,a)
+-\overline Q_t^{\pi'}(x,a)
+\right).
+\end{align*}
+Applying \eqref{eq:aggregated-q-change-bound} and the triangle inequality yields
+\begin{align*}
+\left|J(\pi)-J(\pi')-\mathcal P_T(\pi,\pi')\right|
+&\leq
+2\sum_{t=1}^{T}\beta_t
+\mathbb E_{X_t\sim d_t^\pi}
+\left[
+\left\|\pi_t(\cdot\mid X_t)
+-\pi'_t(\cdot\mid X_t)\right\|_1
+\right]\\
+&=\mathcal E_T(\pi,\pi').
+\end{align*}
+Rearranging this absolute-value bound proves both inequalities in \eqref{eq:approx-ais-pdl}. Finally,
+$\|\pi_t(\cdot\mid x)-\pi'_t(\cdot\mid x)\|_1\leq2$
+gives the last inequality in \eqref{eq:approx-ais-pdl-error}.
+\end{proof}
+
+\subsection{Proof of Approximate Gradient Dominance}
+\label{app:proof-ais-gradient-dominance}
+
+We first verify \eqref{eq:true-ais-direct-policy-gradient}. Fix $(t,x,a)$. Because the policy parameter is stage-dependent, the distribution of $H_t$ does not depend on the coordinate $\theta_{t,x,a}$. Differentiating the action probability at stage $t$ and conditioning on $H_t$ therefore gives
+\begin{align*}
+\frac{\partial J(\theta)}{\partial\theta_{t,x,a}}
+&=\sum_{h_t\in\mathcal H_t}
+\mathbb P^{\pi_\theta^\sigma}(H_t=h_t)
+\mathbf 1\{\sigma_t(h_t)=x\}
+Q_t^{\pi_\theta}(h_t,a)\\
+&=d_t^\theta(x)
+\mathbb E^{\pi_\theta^\sigma}
+\left[Q_t^{\pi_\theta}(H_t,a)\mid X_t=x\right]\\
+&=d_t^\theta(x)\overline Q_t^{\pi_\theta}(x,a).
+\end{align*}
+For $x\notin\operatorname{supp}(d_t^\theta)$, both the derivative and the right-hand side are zero, with $\overline Q_t^{\pi_\theta}(x,a)$ extended arbitrarily.
+
+\begin{proof}[Proof of \Cref{lem:ais-gradient-dominance}]
+Apply the upper bound in \Cref{cor:approx-ais-performance-difference} with $\pi=\pi^\star$ and $\pi'=\pi_\theta$ to obtain
+\begin{equation}
+J(\pi^\star)-J(\pi_\theta)
+\leq
+\mathcal P_T(\pi^\star,\pi_\theta)
++\mathcal E_T(\pi^\star,\pi_\theta).
+\label{eq:ais-gradient-dominance-proof-start}
+\end{equation}
+By the definition of $\mathcal P_T$,
+\begin{align*}
+\mathcal P_T(\pi^\star,\pi_\theta)
+&=\sum_{t=1}^{T}\sum_{x\in\mathcal X}
+d_t^{\pi^\star}(x)
+\sum_{a\in\mathcal A}\pi_t^\star(a\mid x)
+\overline A_t^{\pi_\theta}(x,a)\\
+&\leq
+\sum_{t=1}^{T}\sum_{x\in\mathcal X}
+d_t^{\pi^\star}(x)
+\max_{a\in\mathcal A}\overline A_t^{\pi_\theta}(x,a)\\
+&\leq
+C_T(\pi^\star;d^\theta)
+\sum_{t=1}^{T}\sum_{x\in\mathcal X}
+d_t^\theta(x)
+\max_{a\in\mathcal A}\overline A_t^{\pi_\theta}(x,a).
+\end{align*}
+The last inequality follows from \eqref{eq:ais-mismatch} and the fact that
+$\max_a\overline A_t^{\pi_\theta}(x,a)\geq0$, since
+\begin{equation*}
+\sum_{a\in\mathcal A}\pi_{\theta,t}(a\mid x)
+\overline A_t^{\pi_\theta}(x,a)=0.
+\end{equation*}
+For each $(t,x)$,
+\begin{align*}
+\max_{a\in\mathcal A}\overline A_t^{\pi_\theta}(x,a)
+&=\max_{p\in\Delta(\mathcal A)}
+\sum_{a\in\mathcal A}p(a)
+\overline A_t^{\pi_\theta}(x,a)\\
+&=\max_{p\in\Delta(\mathcal A)}
+\sum_{a\in\mathcal A}
+\bigl(p(a)-\pi_{\theta,t}(a\mid x)\bigr)
+\overline Q_t^{\pi_\theta}(x,a).
+\end{align*}
+Because a policy in $\Pi_{\mathcal X}$ may choose its action distribution independently at every $(t,x)$, \eqref{eq:true-ais-direct-policy-gradient} and \eqref{eq:ais-stationarity-measure} imply
+\begin{align*}
+\mathcal P_T(\pi^\star,\pi_\theta)
+&\leq
+C_T(\pi^\star;d^\theta)
+\max_{\pi\in\Pi_{\mathcal X}}
+\sum_{t=1}^{T}\sum_{x\in\mathcal X}\sum_{a\in\mathcal A}
+d_t^\theta(x)\overline Q_t^{\pi_\theta}(x,a)
+\bigl(\pi_t(a\mid x)-\pi_{\theta,t}(a\mid x)\bigr)\\
+&=C_T(\pi^\star;d^\theta)\mathcal G(\theta).
+\end{align*}
+Substituting this bound into \eqref{eq:ais-gradient-dominance-proof-start} proves \eqref{eq:ais-gradient-dominance-refined}. Finally, \eqref{eq:approx-ais-pdl-error} gives
+$\mathcal E_T(\pi^\star,\pi_\theta)\leq4\sum_{t=1}^{T}\beta_t$, which proves \eqref{eq:ais-gradient-dominance}.
+\end{proof}
+
+
+\section{Experiment Steup}
+\end{appendices}
+\end{document}
