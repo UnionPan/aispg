@@ -15,8 +15,10 @@
 - JAX appears only behind the environment boundary adapter. No `import jax` anywhere in `ais/`, `pg/`, `training/`, or `diagnostics/`.
 - All moves use `git mv` so history is preserved.
 - `legacy/` is frozen and explicitly unmaintained. Its imports will break when `src/` is restructured. Do not fix them. Do not run its tests.
-- Commits require SR&ED trailers, enforced by a pre-commit hook:
-  `SRED-Type: applied-research` and `SRED-Claim: AISPG`.
+- Commits require SR&ED trailers: a `SRED-Type:` line and `SRED-Claim: AISPG`.
+  Enforcement is a Claude Code plugin hook (`itp-hooks`), not a git hook, so it
+  only intercepts commits made through Claude Code's Bash tool. Commits made
+  directly in a terminal are not checked and must carry the trailers anyway.
 - Markdown files must not contain box-drawing characters; a hook rejects them. Use plain indented lists for trees.
 - Never use em dashes in prose. Use a plain dash.
 
