@@ -10,8 +10,12 @@ __pycache__/
 *.so
 
 # Distribution / packaging
+# NOTE: directory patterns in this file are anchored with a leading "/" so
+# they match only at the repository root. Unanchored patterns (e.g. "build/")
+# would otherwise match a directory of that name at ANY depth, silently
+# excluding things like src/aispg/envs/build/ once the project grows.
 .Python
-build/
+/build/
 develop-eggs/
 dist/
 downloads/
@@ -21,7 +25,7 @@ eggs/
 lib64/
 parts/
 sdist/
-var/
+/var/
 wheels/
 share/python-wheels/
 *.egg-info/
@@ -29,7 +33,11 @@ share/python-wheels/
 *.egg
 MANIFEST
 
-mjollnir/
+# Anchored: this only ever meant to catch the deleted nested clone at the
+# repo root. Left unanchored it would also match a directory named
+# "mjollnir" at any depth, e.g. src/aispg/envs/execution/mjollnir/ in
+# phase 4's execution environment built over the mjollnir package.
+/mjollnir/
 
 # PyInstaller
 #  Usually these files are written by a python script from a template
@@ -78,7 +86,7 @@ docs/_build/
 
 # PyBuilder
 .pybuilder/
-target/
+/target/
 
 # Jupyter Notebook
 .ipynb_checkpoints
@@ -143,7 +151,7 @@ celerybeat.pid
 .env
 .envrc
 .venv
-env/
+/env/
 venv/
 ENV/
 env.bak/
@@ -213,7 +221,12 @@ __marimo__/
 
 grid_autoencoder_runs/
 *.npy
+# scoped to the extension only: a bare "!tests/**" would also re-include
+# tests/__pycache__/, .pytest_cache, and log files that other rules above
+# are meant to keep ignoring.
+!tests/**/*.npy
 *.pth
+!tests/**/*.pth
 # vendored baseline checkpoints, kept for citing published numbers
 !reference/ais-original/**/*.pth
 
