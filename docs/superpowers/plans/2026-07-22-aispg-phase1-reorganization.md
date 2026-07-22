@@ -56,7 +56,7 @@ Expected: the deletion of `pomarl.tex`, modifications to `.gitignore`, `notebook
 
 - [ ] **Step 1b: Ignore editor state and artifact directories before anything is staged**
 
-This must happen before the `git add -A` in the next step, or `.vscode/` gets committed.
+This must happen before the `git add -A` in the next step, or these get committed. `.lint-relative-paths-results.txt` and `.lychee-results.json` are output written by this repository's Claude Code hooks, and `.codex` is an empty marker file; none belong in git.
 
 Append to `.gitignore`:
 
@@ -66,8 +66,11 @@ ac_autoencoder_runs/
 checkpoints/
 runs/
 
-# editor state
+# editor and tooling state
 .vscode/
+.codex
+.lint-relative-paths-results.txt
+.lychee-results.json
 ```
 
 - [ ] **Step 2: Commit the pending work so nothing is lost in the reorganization**
@@ -180,7 +183,7 @@ git mv notebooks legacy/notebooks
 
 - [ ] **Step 3: Move the multi-agent tests**
 
-All six multi-agent tests move, and so does `test_ac_training.py`: it imports `lib.fin.simulations` and `lib.fin.agents`, which Task 3 deletes. Leaving it behind would break the full test run in Task 8.
+All six multi-agent tests move, and so does `test_ac_training.py`: it imports `lib.fin.simulations` and `lib.fin.agents`, which Task 3 deletes. Leaving it behind would break the full test run in Task 7.
 
 ```bash
 git mv tests/test_ac_ticker_calibration.py tests/test_almgren_chriss_env.py \
@@ -191,7 +194,7 @@ git mv tests/test_ac_ticker_calibration.py tests/test_almgren_chriss_env.py \
 ls tests/
 ```
 
-Expected: `tests/` is now empty. Task 4 adds the first test of the new suite.
+Expected: `tests/` is now empty. Task 4 adds the first tests of the new suite.
 
 - [ ] **Step 3b: Confirm no test outside legacy imports deleted modules**
 
@@ -311,12 +314,15 @@ SRED-Claim: AISPG"
 
 ---
 
-### Task 4: Create the aispg package skeleton with the JAX preallocation guard
+### Task 4: Package skeleton, JAX preallocation guard, and the uv environment
 
 The one piece of real logic in this phase: JAX must not preallocate the GPU, or it starves PyTorch on the 24 GB card.
 
+The package skeleton and the environment are one task because the skeleton's tests cannot pass until the package is installed. Splitting them would end Task 4 on a knowingly-red suite, which is not an independently verifiable deliverable.
+
 **Files:**
-- Create: `src/aispg/__init__.py`, `src/aispg/{envs,ais,pg,training,diagnostics}/__init__.py`
+- Create: `src/aispg/__init__.py`, `src/aispg/{envs,ais,pg,training,diagnostics}/__init__.py`, `pyproject.toml`, `experiments/README.md`
+- Delete: `scripts/`, `src/main.py`, `src/config.py`, `src/testing/`
 - Test: `tests/test_package_layout.py`
 
 **Interfaces:**
@@ -460,36 +466,7 @@ and against the bound in the paper's approximate gradient dominance lemma.
 """
 ```
 
-- [ ] **Step 5: Run the test to verify it still fails for the right reason**
-
-Run: `pytest tests/test_package_layout.py -v`
-Expected: still FAIL with `ModuleNotFoundError` because the package is not yet installed. Task 5 installs it. Do not commit a passing claim here.
-
-- [ ] **Step 6: Commit**
-
-```bash
-git add src/aispg tests/test_package_layout.py
-git commit -m "feat: add aispg package skeleton with JAX preallocation guard
-
-Setting XLA_PYTHON_CLIENT_PREALLOCATE=false at package import keeps JAX
-from claiming 75% of the GPU and starving PyTorch, since mjollnir-backed
-environments run JAX in the same process as the torch agent.
-
-SRED-Type: experimental-development
-SRED-Claim: AISPG"
-```
-
----
-
-### Task 5: pyproject.toml and the uv environment
-
-Makes the package installable and the tests from Task 4 pass.
-
-**Files:**
-- Create: `pyproject.toml`
-- Delete: `scripts/`, `src/main.py`, `src/config.py`
-
-- [ ] **Step 1: Write pyproject.toml**
+- [ ] **Step 5: Write pyproject.toml**
 
 Create `pyproject.toml`:
 
@@ -552,7 +529,7 @@ ignore = ["E501"]
 
 The `legacy` and `reference` exclusions matter: both contain code that is deliberately not maintained, and linting them would produce noise no one should act on.
 
-- [ ] **Step 2: Remove the superseded entry points and create experiments/**
+- [ ] **Step 6: Remove the superseded entry points and create experiments/**
 
 `scripts/` and `src/main.py` drive the multi-agent trainers and are replaced by `experiments/`. `src/config.py` is replaced by `src/aispg/config.py` in phase 2. `src/testing/` contains nothing but an empty `__init__.py`, so it is a straight delete with nothing to preserve.
 
@@ -572,7 +549,7 @@ Populated in phases 2 to 4: classic POMDPs and the diagnostics first, then
 MiniGrid, then optimal execution.
 ```
 
-- [ ] **Step 3: Create the environment and install**
+- [ ] **Step 7: Create the environment and install**
 
 ```bash
 cd /home/union/quant/RLC2026
@@ -582,12 +559,12 @@ uv pip install -e ".[cuda,dev]"
 
 Expected: resolves and installs torch, jax, and mjollnir as an editable path dependency. If jax and mjollnir's pin conflict, report the resolver output rather than loosening the pin, since mjollnir's `<0.10` bound is deliberate.
 
-- [ ] **Step 4: Run the Task 4 tests to verify they now pass**
+- [ ] **Step 8: Run the tests written in Step 1 and verify they now pass**
 
 Run: `uv run pytest tests/test_package_layout.py -v`
 Expected: all 7 tests PASS (1 package import, 5 subpackage imports, 2 preallocation tests).
 
-- [ ] **Step 5: Verify mjollnir resolves to the canonical clone**
+- [ ] **Step 9: Verify mjollnir resolves to the canonical clone**
 
 ```bash
 uv run python -c "import mjollnir; print(mjollnir.__file__)"
@@ -595,23 +572,27 @@ uv run python -c "import mjollnir; print(mjollnir.__file__)"
 
 Expected: a path under `/home/union/quant/mjollnir/src/mjollnir/`. Any other path means the editable source is wrong; fix `[tool.uv.sources]` before continuing.
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 10: Commit**
 
 ```bash
 git add -A
-git commit -m "build: add pyproject and uv environment on Python 3.12
+git commit -m "feat: add aispg package skeleton and uv environment
+
+Setting XLA_PYTHON_CLIENT_PREALLOCATE=false at package import keeps JAX
+from claiming 75% of the GPU and starving PyTorch, since mjollnir-backed
+environments run JAX in the same process as the torch agent.
 
 Installs mjollnir editable from the canonical clone rather than
 vendoring it. Lint excludes legacy/ and reference/, which are
 deliberately unmaintained.
 
-SRED-Type: support-work
+SRED-Type: experimental-development
 SRED-Claim: AISPG"
 ```
 
 ---
 
-### Task 6: Verify PyTorch and JAX coexist on the GPU
+### Task 5: Verify PyTorch and JAX coexist on the GPU
 
 The central technical risk of the whole design. Phase 4 is built on both frameworks sharing one process; if that fails, the design needs revisiting before more code is written on top of it.
 
@@ -732,7 +713,7 @@ SRED-Claim: AISPG"
 
 ---
 
-### Task 7: Rewrite the README
+### Task 6: Rewrite the README
 
 The repository's front door still says "RLC 2026".
 
@@ -826,7 +807,7 @@ SRED-Claim: AISPG"
 
 ---
 
-### Task 8: Rename the directory and the GitHub remote
+### Task 7: Rename the directory and the GitHub remote
 
 Done last, because renaming the working directory invalidates open shells, editor sessions and any absolute path baked into tooling.
 
