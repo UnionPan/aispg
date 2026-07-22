@@ -33,19 +33,50 @@ def test_both_frameworks_allocate_on_gpu(require_cuda):
     assert t.sum().item() == pytest.approx(2048 * 2048)
 
 
-def test_torch_can_still_allocate_after_jax_warmup(require_cuda):
-    """The failure mode this guards: JAX preallocating and starving torch.
+def test_jax_warmup_leaves_most_of_device_free(require_cuda):
+    """The guard's direct effect: a real JAX computation must not hog the card.
 
-    2 GB is far below the 24 GB card but far above what is left if JAX has
-    claimed its default 75%.
+    Measured on a 24 GB Quadro RTX 6000: with the guard active, JAX's warmup
+    matmul uses about 1.2 GB, leaving about 95% of the device free. With the
+    guard disabled (XLA_PYTHON_CLIENT_PREALLOCATE=true set before this
+    process starts), JAX preallocates about 18.2 GB, leaving only about 25%
+    free. A 50% threshold sits well between those two measured outcomes, so
+    it genuinely discriminates guard-active from guard-disabled instead of
+    passing either way.
     """
     import jax.numpy as jnp
 
     _ = (jnp.ones((4096, 4096)) @ jnp.ones((4096, 4096))).block_until_ready()
 
-    n_elems = 2 * 1024**3 // 4  # 2 GB of float32
+    free, total = torch.cuda.mem_get_info()
+    assert free / total > 0.5
+
+
+def test_torch_can_claim_bulk_of_device_after_jax_warmup(require_cuda):
+    """Torch must be able to claim most of the card after JAX has warmed up.
+
+    The request is 40% of TOTAL device memory, computed at runtime from
+    torch.cuda.mem_get_info() rather than a fixed byte count, so the test
+    stays meaningful on hardware other than the one it was measured on.
+    Measured on a 24 GB Quadro RTX 6000, 40% is about 9.6 GB: with the guard
+    active (about 22 GB free after JAX's ~1.2 GB warmup) the allocation
+    succeeds; with the guard disabled (about 5.6 GB free after JAX's ~18.2 GB
+    preallocation) it OOMs, since 9.6 GB does not fit in 5.6 GB free.
+    """
+    import jax.numpy as jnp
+
+    _ = (jnp.ones((4096, 4096)) @ jnp.ones((4096, 4096))).block_until_ready()
+
+    _, total = torch.cuda.mem_get_info()
+    n_bytes = int(total * 0.4)
+    n_elems = n_bytes // 4  # float32
+
     t = torch.empty(n_elems, dtype=torch.float32, device="cuda")
-    assert t.numel() == n_elems
+    try:
+        assert t.numel() == n_elems
+    finally:
+        del t
+        torch.cuda.empty_cache()
 
 
 def test_mjollnir_market_step_runs_on_gpu(require_cuda):
