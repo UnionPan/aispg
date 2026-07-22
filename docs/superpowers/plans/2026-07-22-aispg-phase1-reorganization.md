@@ -535,9 +535,11 @@ The `legacy` and `reference` exclusions matter: both contain code that is delibe
 
 `scripts/` and `src/main.py` drive the multi-agent trainers and are replaced by `experiments/`. `src/config.py` is replaced by `src/aispg/config.py` in phase 2. `src/testing/` contains nothing but an empty `__init__.py`, so it is a straight delete with nothing to preserve.
 
+`src/main.py` is not listed here: Task 2 moved it to `legacy/src/main.py` because it drove the multi-agent trainers.
+
 ```bash
 cd /home/union/quant/RLC2026
-git rm -r --quiet scripts src/main.py src/config.py src/testing
+git rm -r --quiet scripts src/config.py src/testing
 mkdir -p experiments
 ```
 
