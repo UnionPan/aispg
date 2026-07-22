@@ -1,0 +1,190 @@
+\documentclass{article}
+\usepackage[numbers,compress]{natbib}
+\usepackage{neurips_2025}
+\usepackage[utf8]{inputenc} % allow utf-8 input
+\usepackage[T1]{fontenc}    % use 8-bit T1 fonts
+\usepackage{config}
+\title{Policy Gradient in Partially Observable Reinforcement Learning under Approximate Information State}
+\author{Tao Li \And Semih Kara \And Alec Koppel}
+
+
+\begin{document}
+
+\maketitle
+\begin{abstract}
+\textcolor{cyan}{Alec: add comment on what are current state of the art theoretical results and what are their limitations? how does our proposed approach based on approximate information states alleviate these restrictions and permit stronger convergence in theory and practice?}
+
+
+
+We study policy optimization in partially observed systems based on the notion of information state (\textsc{is}), a compression of historical information into a succinct representation, which simplifies the policy. Conventionally, the introduction of \textsc{is} changes the original partially observable decision-making process to a fully observable one, with the system transition and reward feedback also elevated to the space of \textsc{is}. We extend the seminal policy gradient (\textsc{pg}) theorem to partially observed systems, including the partially observable Markov decision process (\textsc{pomdp}) and partially observable stochastic game (\textsc{posg}). Our endeavor is built upon recent developments in information states, a history-compression mapping that provides sufficient statistics to evaluate expected rewards and predict future outcomes. Its Markovian evolution leads to a dynamic programming decomposition that spares one from searching policies in the growing history space. Leveraging such an advantage, we prove that the policy gradient theorem also holds with respect to information states. Furthermore, utilizing the generalized \textsc{pg} and gradient dominance condition, we establish the global, asymptotic convergence guarantees for \textsc{pg}-based reinforcement learning algorithms in single-agent \textsc{pomdp} and two-player zero-sum \textsc{posg}.      
+\end{abstract}
+
+\section{Introduction}
+Reinforcement learning (\textsc{rl}) provides a principled approach for creating autonomous agents who learn to interact with an unknown environment through trial and error \citep{Sutton2018wc, tao22confluence}. While the canonical mathematical model for \textsc{rl} is the fully observable Markov decision process (\textsc{mdp}) \cite{hernandez89mdp}, the \textsc{rl} agent in reality often receives partial observations of the environment state due their limited sensing capabilities and the environment complex nature \cite{tao22info} when deployed in a variety of application domains, including robotic control \citep{lauri23pomdp-robot, hanna22pomdp}, intelligent transportation \cite{tao24picol, yasin22drl4its}, financial engineering \cite{xu23rl4fin, song24rl4fin}, cybersecurity \citep{reddi23rl4sec, tao24ddztd}, and healthcare \cite{yin21rl4health}.  
+
+While fruitful results and discussion have been reported in the literature concerning \textsc{rl} in fully observable systems \cite{kakade21pg}, the understanding of policy gradient (\textsc{pg}) in partially observable scenarios is limited, and most of the endeavors address the use of neural networks to extract helpful latent representations from partial observations to facilitate \textsc{rl} \cite{white24rep}. 
+
+
+\section{Related Works}
+\paragraph{Information State and History Compression}
+
+
+
+\paragraph{Representation Learning in RL}
+
+\paragraph{Policy Gradient in Single and Multi-Agent RL }
+
+\section{Preliminary}
+\paragraph{Partially Observable Markov Decision Process (POMDP) and Stochastic Game}
+We consider a discrete-time infinite-horizon finite partially observable stochastic game (\textsc{posg}) given by the tuple $\Gamma\triangleq \langle \mathcal{N}, \mathcal{S}, \{\mathcal{O}^k\}_{k\in \mathcal{N}}, \{\mathcal{A}^k\}_{k\in \mathcal{N}}, P, \{G^k\}_{k\in \mathcal{N}}, \{r^{k}\}_{k\in \mathcal{N}}, \rho, \gamma \rangle $, where 
+\begin{enumerate}[label=\roman*), left=0pt]
+    \item $\mathcal{N}$ and $\mathcal{S}$ denote the set of players and states, respectively;
+    \item $\mathcal{O}^k$ and $ \mathcal{A}^k$ denote the set of partial observations and actions available to player $k$, respectively;
+    \item $P:\mathcal{S}\times\prod_{k\in \mathcal{N}}\mathcal{A}^k\rightarrow \Delta(\mathcal{S})$ is the transition kernel; note that we assume all sets are finite, endowed with discrete topology, and $\Delta(\cdot)$ is the set of Borel probability measures;
+    \item $G^k:\mathcal{S}\rightarrow \Delta(\mathcal{O}^k)$ is the partial observation kernel; 
+    \item $r^k: \mathcal{S}\times \prod_{k\in \mathcal{N}}\mathcal{A}^k\rightarrow \R$ denotes the reward function;
+    \item $\rho\in\Delta(\mathcal{S})$ denotes the initial distribution, and $\gamma$ is the discounting factor. 
+\end{enumerate}
+When the player set is a singleton, the \textsc{posg} above reduces to a single-agent partially observable Markov decision process (\textsc{pomdp}).
+Throughout the paper, calligraphy letters (e.g., $\mathcal{X}$) represent sets. A typical element of a set  $\mathcal{X}$ is denoted by its lower-cased letter $x\in\mathcal{X}$. An individual player can be indexed by $i,j,k\in\mathcal{N}$, which usually appear as the superscript, while $t\in \N_{+}$ as the subscript, i.e., $x_t^i$. Following the convention, $-i\triangleq\mathcal{N}\backslash\{i\}$ denotes all players but $i$. A symbol without a player index stands for the concatenation of quantities or variables of all players. The random variable is written in upper case, e.g., $X_t^i$, denoting the unrealized quantity. Since the scope of this paper is about learning in a zero-sum game, we simply consider that the two players share the same reward function $r$, whereas player 1 is the maximizer and player 2 is the minimizer. In the single-agent case, we keep the reward maximizer as the decision-maker. 
+
+\textcolor{orange}{Our first step starts with a joint information state in games. Need to find the new narrative.} We consider the individual information structure commonly adopted in decentralized multi-agent sequential decision-making \cite{tao22info}, where each player can only observe information feedback pertaining to their own decision-making. Let $\mathbf{I}_t^k$ be the player's information structure at time $t$, which includes the historical partial observations, its own actions, and rewards: $\mathbf{I}_t^k=(O_{1:t}^k, A_{1:t-1}^k, R_{1:t-1}^k)$. Its realization is denoted by $\mathbf{i}^k_t=(o_{1:t}^k, a_{1:t-1}^k, r_{1:t-1}^k)$. Denote by $\mathcal{H}^k_t$ the space that contains all possible individual information structures (up to time $t$) realizations. The union of players' histories is called the joint history space, denoted by $\mathcal{H}_t\triangleq \cup_{k\in \mathcal{N}}\mathcal{H}_t^k$. The player's policy is a mapping $\pi^k_t: \mathcal{H}^k_t\rightarrow \Delta(\mathcal{A}^k)$. A policy profile $\pi^k=\{\pi_1^k, \pi_2^k, \ldots\}$ yields a sequence of (random) actions that maximizes the cumulative rewards. 
+
+\paragraph{Information State in Partially Observable Systems}
+Consider the single-agent \textsc{pomdp} under the information structure above, for which we drop the player index for simplicity. To obtain a dynamic program of Bellman type \cite{bellman54dp}, we define the history-value function as the expected cumulative rewards $V_t^{\pi}(h_t)\triangleq \E_{\pi}[\sum_{\tau=t}^T R_\tau\mid H_t=h_t]$, which can be obtained recursively 
+\begin{equation}
+\label{eq:dp-history}
+    V_t^\pi(h_t) = \E_{\pi}[R_t + V_{t+1}^\pi (H_{t+1})\mid H_t=h_t], \forall t\in [T-1], \hfill V_{T}^\pi(h_t)\triangleq \E_{\pi_T}[R_T\mid H_T=h_T].
+\end{equation}
+Bellman's optimality condition states that the value function under the optimal policy $\{V_t: \mathcal{H}_t\rightarrow \R\}_{t=1}^T$ can also be recursively define by the one-shot deviation principle \cite{bellman54dp}: the agent has no incentive to deviate from the action selection prescribed by the policy at each step. Mathematically, 
+\begin{equation}
+\label{eq:dp-his-opt}
+\begin{aligned}
+    &V_t(h_t)=\max_{a_t\in \mathcal{A}} \E[R_t+V_{t+1}(H_{t+1})\mid H_t=h_t, A_t=a_t], \forall t\in [T-1], \\ 
+    &  V_T(h_t)=\max_{a_T\in \mathcal{A}}\E[R_T|H_T=h_T, A_T=a_T].
+\end{aligned}
+\end{equation}
+
+The dynamic programming in \eqref{eq:dp-his-opt} utilizes the entire history as state and may not be efficient or even tractable for computing the optimal policy \cite{hansen04dp-his}. Towards this end, the notion of information state (\textsc{is}), as a compression of the past history, is introduced in the stochastic control literature. Some early endeavors were first presented in \cite{striebel65suffi-stats, hammond65state}, and the notion is then formally introduced by \cite{bohlin70discrete-state} for discrete-time control systems and by \cite{varaiya72info-state} for continuous-time ones. Most recently, \cite{mahajan22approx-info} and \cite{vijay24compression-game} presented systematic investigations into information states in \textsc{pomdp} and \textsc{posg} and introduced generalized definitions of information states in partially observable systems. Our work rests on the notion of approximate information state (\textsc{ais}) in \cite{mahajan22approx-info}, which we review in the following.  
+
+\textcolor{cyan}{Alec: before we go into the details of the AIS, either here or in the intro/related work, could we have a summary of the different rate analyses and assumptions required to achieve them for POMDPs? how does the AIS permit a more flexible representation? It also yields the ability to achieve a stronger notion of convergence, right? Especially this hsould be true in the POSG setting, based on our earlier discussions}
+
+\begin{definition}[Information State in POMDP]
+\label{def:is-pomdp}
+    Given a Polish space $\mathcal{Z}$ equipped with its Borel algebra $\mathscr{B}$, a collection of mappings $\{\sigma_t: \mathcal{H}_t\rightarrow \mathcal{Z}\}_{t\geq 1}$ is an information state generator if the sequence $\{Z_t=\sigma_t(H_t)\}_{t\geq 1}$, referred to as the information sates, satisfies
+    \begin{enumerate}[label=\textsc{(is-\Roman*)}, left=0pt, font=\normalfont]
+        \item for any $t\geq 1$, any realization $h_t\in \mathcal{H}_t$ and $a_t\in \mathcal{A}$, 
+        \begin{equation}
+        \label{eq:reward_eval}
+             \E[R_t| H_t=h_t, A_t=a_t] = \E[R_t|Z_t=\sigma_t(h_t), A_t=a_t].
+        \end{equation}
+        \item for any $t\geq 1$, any realization $h_t\in \mathcal{H}_t$ and $a_t\in \mathcal{A}$, and for any Borel subset $\mathcal{X}\subset \mathcal{Z}_t$,
+        \begin{equation}
+        \label{eq:self-pred}
+             \mathbb{P}[Z_{t+1}\in \mathcal{X}| H_t=h_t, A_t=a_t] = \mathbb{P}[Z_{t+1}\in \mathcal{X}| Z_t=\sigma_t(h_t), A_t=a_t].
+        \end{equation}
+    \end{enumerate}
+\end{definition}
+The condition (\textsc{is-I}) asserts that the information state is sufficient to evaluate the expected reward, while (\textsc{is-II}), called the self-predicting condition, requires the information state to be sufficient statistics for the causal input-output mapping, which is first outlined in \cite{nerode58state}. 
+
+While (\textsc{is-I}) is easy to verify, (\textsc{is-II}) may not be straightforward. \cite{mahajan22approx-info} proposes two stronger conditions that are more accessible, as stated in the following proposition.
+\begin{proposition}[Adapted from Prop. 4, \cite{mahajan22approx-info}]
+\label{prop:state-like}
+Given an information state generator $\{\sigma_t: \mathcal{H}_t\rightarrow\mathcal{Z}\}_{t\geq 1}$ as defined in \Cref{def:is-pomdp}, if the following two conditions hold, then \textsc{is-II} also holds.
+\begin{enumerate}[label=\textsc{(is-II\alph*)}, left=0pt, font=\normalfont]
+    \item There exists a measurable function, called information state transition, $\{\varphi: \mathcal{Z}\times \mathcal{O}\times \mathcal{A}\rightarrow \mathcal{Z}\}_{t\geq 1}$ such that for any $t\geq 1$ and any realization $h_t\in \mathcal{H}_t$, 
+    \begin{equation}
+    \label{eq:is-transition}
+        \sigma_{t+1}(h_{t+1})=\varphi(\sigma_t(h_t), o_t, a_t), h_{t+1}=h_t\cup\{o_t, a_t\}, \qquad \forall o_t\in \mathcal{O}, a_t\in \mathcal{A}. 
+    \end{equation}
+    \item For any $t\geq 1$, any realization $h_t\in \mathcal{H}_t$, any choice of $a_t\in \mathcal{A}$, and any subset $\mathcal{X}\subset \mathcal{O}$,
+    \begin{equation}
+        \mathbb{P}[O_t\in \mathcal{X}\mid H_t=h_t, A_t=a_t] = \mathbb{P}[O_t\in \mathcal{X}\mid Z_t=\sigma_t(h_t), A_t=a_t]. 
+    \end{equation}
+\end{enumerate}
+\end{proposition}
+
+\begin{example}
+\label{eg:belief}
+    \normalfont
+One common example of an information state is the belief state defined by the Bayesian posterior over the state space, $Z_t=\sigma_t(h_t)\triangleq\mathbb{P}[\cdot|H_t=h_t]$. The Polish space $\mathcal{Z}$ corresponds to the space of Borel probability measures over $\mathcal{S}$, denoted by $\Delta(\mathcal{S})$. In this case, the information state transition $\varphi$ is given by the Bayes rule.    
+\end{example}
+
+\textcolor{cyan}{Alec: is there an example we could specify in even more simple detail, aka a grid world or a higher dimensional variant, where there is some additional hidden states? what would the AIS look like for this case?}
+
+\paragraph{Policy Gradient in MDP} Consider the fully observable \textsc{mdp} where the observation space equals the state space and the observation kernel $g^k$ in $\Gamma$ is the identity. For a Markovian strategy $\pi: \mathcal{S}\rightarrow \Delta(\mathcal{A})$, the corresponding value function, i.e., the expected cumulated rewards, is given by $V^\pi(s)\triangleq \E_{\pi,\rho, f}[\sum_{t=1}^T r(S_t, A_t)\mid s_1=s]$. Denote by $\tau=(s_1, a_1)_{t=0}^\infty$ an infinite-horizon trajectory of the \textsc{mdp} and by $d^\pi(\tau)$ the probability measure under the policy $\pi$ over the trajectory space $(\mathcal{S}\times \mathcal{A})^\infty$, which is given by $d^\pi(\tau)=\rho(s_1)\prod_{t=1}^{\infty}\pi(a_t\mid s_t) f(s_{t+1}\mid s_t, a_t) $.  The seminal policy gradient theorem in \cite{sutton_PG} states that the gradient of the value function with respect to the policy admits a closed form below. Since we consider finite models in $\Gamma$, the policy $\pi$ can be viewed as a right-stochastic matrix in $\R^{\mathcal{S}\times \mathcal{A}}$, which is referred to as the direct parameterization \cite{kakade21pg}. Denote by $\Pi\subset\R^{\mathcal{S}\times{A}}$ the set of all right-stochastic matrices.
+\begin{theorem}[Policy Gradient \cite{sutton_PG}]
+\label{thm:pg_mdp}
+    For an infinite-horizon \textsc{mdp}, let $R(\tau)$ be the total reward of a trajectory $\tau$, $R(\tau)=\sum_{t=1}^T \gamma^{t-1} r(s_t,a_t)$, then 
+    \begin{equation}
+    \label{eq:pg}
+        \nabla_\pi V(\pi) = \E_{\tau\sim d^\pi}\bigg[R(\tau)\sum_{t=1}^{T} \nabla_\pi \ln\pi(A_t\mid S_t)\bigg].
+    \end{equation}
+\end{theorem}
+
+An important observation of the direct policy parameterization is that the policy gradient satisfies the Polyak-\L jasiewicz inequality \cite{pl-ineq}, also known as the gradient dominance condition in the recent literature \cite{kakade21pg, russo24pg, pan-tao25meta-lqr}, which is presented in the following proposition.
+\begin{proposition}[Gradient Dominance \cite{kakade21pg}]
+    Given the direct policy parameterization $\pi\in \Pi$, 
+    \begin{equation}
+    \label{eq:gd}
+        \max_{\pi^*\in \Pi} V(\pi^*) - V(\pi) \leq C(TBD) \max_{\pi'\in \Pi}\langle \nabla_\pi V(\pi) , \pi'-\pi\rangle. 
+    \end{equation}
+\end{proposition}
+
+\section{Policy Gradient in Partially Observable Systems}
+The major difference between our proposed approach and \cite{cayci24npg-pomdp} is that we do not rely on the value function defined over the information state space to evaluate the policy. The motivation comes from the common practice in deep RL, where only the representation learning employs neural networks to extract latent variables, whereas the rewards are left intact. 
+
+\textcolor{cyan}{Alec: I agree with this discussion but I htink we should make the point in more mathematical detail in our algorithm derivation. specifically, we should contrast how our algorithm uses $R(\tau_z)$ as compared to theirs.}
+\subsection{Policy Gradient in POMDP}
+Consider an ideal case where an information state generator defined in \Cref{def:is-pomdp} $\{\sigma_t: \mathcal{H}_t \rightarrow \mathcal{Z}\}_{t=1}^T$ compresses the history as an element in a finite Polish space $\mathcal{Z}$, which satisfies the two conditions in \Cref{prop:state-like}. Denote by $\varphi:\mathcal{Z}\times \mathcal{O}\times\mathcal{A}\rightarrow\mathcal{Z}$ the information state transition, and by $\{q_t: \mathcal{Z}\times \mathcal{A}\rightarrow \Delta(\mathcal{O})\}_{t=1}^T$ the future observation prediction kernel associated with the information state generator. 
+
+Given a trajectory in \textsc{pomdp}, $\tau=(s_1, o_1, a_1,\ldots,s_T, o_T, a_T )$, we consider its augmentation with the sequence of information states, $\tau_z=(s_1, o_1, z_1, a_1, \ldots, s_T, o_T, z_T, a_T, s_{T+1})$. The probability measure over the space of augmented trajectories under an information-state policy $\pi:\mathcal{Z}\rightarrow\Delta(\mathcal{A})$ is given by 
+\begin{equation}
+    d^\pi_z(\tau_z)=\rho(s_1)\prod_{t=1}^{T} g(o_t\mid s_t)\sigma_t(z_t\mid h_t)\pi(a_t\mid z_t)f(s_{t+1}\mid s_t, a_t).
+\end{equation}
+Then, the expected cumulative reward under the policy is  $V_z(\pi)=\E_{d_z^\pi}[R(\tau_z)]$, where $R(\tau_z)=\sum_{t=1}^T r(s_t, a_t)$. It seems that the policy gradient should still hold
+\begin{equation}
+    \nabla_\pi V_z(\pi) = \E_{\tau_z\sim d_z^\pi} \bigg[ R(\tau_z) \sum_{t=1}^T \ln \pi(A_t\mid Z_t) \bigg].
+\end{equation}
+
+
+
+
+\subsection{Independent Policy Gradient in POSG}
+
+\section{Experiments}
+
+\section{Conclusion}
+\appendix
+
+\section{Technical Proofs}
+\bibliographystyle{ieeetr}
+\bibliography{ref}
+\end{document}
+
+% We consider the following problem setup: through an approximate information state generator $\{\sigma_t\}_{t\in [T]}$, we arrive at a finite Polish space $\mathcal{Z}$ as the information state space, an information-state transition $\varphi_t: \mathcal{Z}\times \mathcal{O}\times \mathcal{A}\rightarrow \mathcal{Z}$, and an observation prediction kernel $q_t: \mathcal{Z}\times \mathcal{A}\rightarrow \Delta(\mathcal{O})$. Define the information-state policy as $\pi: \mathcal{Z}\rightarrow \Delta(\mathcal{A})$. 
+
+% Similar to the \textsc{mdp} case reviewed above, one can define an information-state trajectory $\tau\triangleq (z_1, a_1,\ldots, z_T, a_T)$, and its corresponding probability measure, denoted by $d_z^\pi(\tau)$, is given by 
+% \begin{equation}
+% \label{eq:info-trajec-dis}
+%     d_z^\pi(\tau)=\sigma_{1,\sharp}\rho(z_1)\prod_{t=1}^{T-1}\pi(a_t|z_t)q_t(o_t|z_t, a_t) \varphi_t(z_{t+1}|z_t, o_t, a_t)\pi(a_T|z_T),
+% \end{equation}
+% where $\sigma_{1,\sharp}$ is the push-forward measure induced by the mapping $\sigma_1$. Similar to \Cref{thm:pg_mdp}, the information-state policy gradient admits the following closed form (\textcolor{orange}{formal proof})
+% \begin{equation}
+%     \label{thm:is-pg}
+%     \nabla_\pi V_z(\pi)= E_{\tau\sim d_z^\pi}\bigg[R_z(\tau)\sum_{t=1} \nabla_{\pi}\ln\pi(A_t\mid Z_t) \bigg],
+% \end{equation}
+
+% \begin{align}
+%     &\nabla_\pi V_z(\pi)= E_{\tau\sim d_z^\pi}\bigg[R(\tau)\sum_{t=1} \nabla_{\pi}\ln\pi(A_t\mid Z_t) \bigg],
+%     &R(\tau)=\sum_{t=1}^T r(s_t,a_t)
+% \end{align}
+
+% where the $R_z(\tau)$ reward-to-go over the information state is defined as 
+% \begin{equation}
+%     \label{eq:reward-to-go}
+%     R_z(\tau)\triangleq\sum_{t=1}^T \E[R_t\mid z_t=\sigma_t(h_t), a_t]=\sum_{t=1}^T \E[R_t\mid h_t, a_t]=\sum_{t=1}^T\E[r(S_t,A_t)\mid h_t, a_t].
+% \end{equation}
+% \begin{example}
+%     Belief quantization in \textsc{pomdp}
+% \end{example}

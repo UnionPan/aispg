@@ -2,8 +2,6 @@
 
 from .buffer import RolloutBuffer, MultiAgentRolloutBuffer, ReplayBuffer
 from .trainer import MultiAgentTrainer
-from .parallel_trainer import ParallelEnvTrainer, ParallelTrainerConfig
-from .ac_mappo_trainer import ACMAPPOTrainer, ACMAPPOConfig
 from .ac_reinforce_trainer import ACREINFORCETrainer, ACREINFORCEConfig
 from .ac_evaluation import (
     EvaluationResult,
@@ -32,10 +30,6 @@ __all__ = [
     'MultiAgentRolloutBuffer',
     'ReplayBuffer',
     'MultiAgentTrainer',
-    'ParallelEnvTrainer',
-    'ParallelTrainerConfig',
-    'ACMAPPOTrainer',
-    'ACMAPPOConfig',
     'ACREINFORCETrainer',
     'ACREINFORCEConfig',
     'EvaluationResult',
