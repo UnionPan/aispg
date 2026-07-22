@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aispg"
+version = "0.1.0"
+description = "Policy gradient with approximate information states in POMDPs"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{name = "Yunian Pan", email = "yp1170@nyu.edu"}]
+
+dependencies = [
+    "numpy>=1.24.0",
+    "scipy>=1.10.0",
+    "torch>=2.4.0",
+    "jax[cuda12]>=0.9.0,<0.10",
+    "gymnasium>=0.29.0",
+    "minigrid>=2.3.0",
+    "matplotlib>=3.7.0",
+    "tqdm>=4.66.0",
+    "mjollnir",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-cov>=4.1.0",
+    "ruff>=0.1.0",
+]
+
+[tool.uv.sources.mjollnir]
+path = "/home/union/quant/mjollnir"
+editable = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["aispg*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "gpu: requires a CUDA device (deselect with '-m \"not gpu\"')",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests", "experiments"]
+exclude = ["legacy", "reference"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "RUF"]
+ignore = ["E501"]

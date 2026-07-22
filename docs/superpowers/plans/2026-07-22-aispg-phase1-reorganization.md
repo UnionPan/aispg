@@ -6,7 +6,11 @@
 
 **Architecture:** This phase moves and deletes files; it writes no research code. Everything the paper does not need goes to `legacy/` (frozen, unmaintained) or is deleted. A new `src/aispg/` package is created as an importable skeleton whose `__init__.py` disables JAX memory preallocation before any jax import. The directory and GitHub rename happen last, after the environment is verified working.
 
-**Tech Stack:** Python 3.12, uv, pytest, PyTorch (cu12), JAX (cuda12), mjollnir (editable path dependency).
+**Tech Stack:** Python 3.12, uv, pytest, PyTorch, JAX (cuda12), mjollnir (editable path dependency).
+
+Observed resolution: torch 2.13.0+cu130 alongside jax 0.9.2 on CUDA 12. The two ship separately-named runtime packages (`nvidia-*-cu13` and `nvidia-*-cu12`) and co-install without conflict; both report the Quadro RTX 6000 in a single process.
+
+`jax[cuda12]` is a plain dependency rather than an optional extra, deliberately. `uv run` re-syncs from `pyproject.toml` and installs only default dependencies, so an extra is stripped on every invocation and JAX degrades to CPU with only a warning. Developer tools live in a PEP 735 `[dependency-groups]` table, which uv does install by default.
 
 ## Global Constraints
 
@@ -490,6 +494,7 @@ dependencies = [
     "numpy>=1.24.0",
     "scipy>=1.10.0",
     "torch>=2.4.0",
+    "jax[cuda12]>=0.9.0,<0.10",
     "gymnasium>=0.29.0",
     "minigrid>=2.3.0",
     "matplotlib>=3.7.0",
@@ -497,8 +502,7 @@ dependencies = [
     "mjollnir",
 ]
 
-[project.optional-dependencies]
-cuda = ["jax[cuda12]>=0.9.0,<0.10"]
+[dependency-groups]
 dev = [
     "pytest>=7.4.0",
     "pytest-cov>=4.1.0",
@@ -770,15 +774,19 @@ them, so the AIS has a genuine inference problem.
 
 ## Install
 
-Requires Python >= 3.11 and a CUDA 12 GPU.
+Requires Python >= 3.11 and an NVIDIA GPU.
 mjollnir is consumed as an editable dependency; clone it alongside this
 repository and adjust the path in `[tool.uv.sources]` if yours differs.
 
 ```bash
-uv venv --python 3.12
-uv pip install -e ".[cuda,dev]"
+uv sync
 uv run pytest
 ```
+
+CUDA JAX is a plain dependency rather than an optional extra, deliberately.
+`uv run` re-syncs from `pyproject.toml` and installs only default dependencies,
+so an extra would be stripped on every invocation and JAX would fall back to
+CPU with only a warning.
 
 PyTorch and JAX share one GPU in a single process.
 `aispg/__init__.py` disables JAX memory preallocation so JAX cannot starve
