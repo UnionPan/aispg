@@ -33,6 +33,9 @@ share/python-wheels/
 *.egg
 MANIFEST
 
+# superpowers installs skill artifacts under docs/; not project docs.
+docs/
+
 # Anchored: this only ever meant to catch the deleted nested clone at the
 # repo root. Left unanchored it would also match a directory named
 # "mjollnir" at any depth, e.g. src/aispg/envs/execution/mjollnir/ in
