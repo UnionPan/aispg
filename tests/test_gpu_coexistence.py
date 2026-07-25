@@ -19,7 +19,16 @@ pytestmark = pytest.mark.gpu
 def require_cuda():
     if not torch.cuda.is_available():
         pytest.skip("no CUDA device")
-    if not any(d.platform == "gpu" for d in jax.devices()):
+    # jax.devices() raises, rather than returning an empty list, when the CUDA
+    # backend cannot initialize - for instance a driver/library version
+    # mismatch after an unrebooted driver update, or a host with no GPU at all.
+    # Treat that as a skip, not a hard error: these are hardware-dependent
+    # tests, and a raw JaxRuntimeError traceback hides the real cause.
+    try:
+        gpu_devices = [d for d in jax.devices() if d.platform == "gpu"]
+    except Exception as exc:
+        pytest.skip(f"jax could not initialize a GPU backend: {exc}")
+    if not gpu_devices:
         pytest.skip("jax has no GPU backend")
 
 
